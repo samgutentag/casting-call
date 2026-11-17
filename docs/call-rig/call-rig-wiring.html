@@ -354,7 +354,7 @@ ol { margin: 0; padding-left: 22px; display: grid; gap: 8px; max-width: 68ch; }
         <ol class="checks">
           <li><label><input type="checkbox" id="c1"> Turn the P4next on with the POWER button. USB from the Mac powers it, and the card must be in.</label></li>
           <li><label><input type="checkbox" id="c2"> Headphones in PHONES 1. In Meet, check that speaker and mic both say <code>ZOOM P4next</code>, not AirPods or the MacBook. In OBS, check the scene is <code>Call P4</code>. Turn on Meet captions (CC): the far-side names in the transcript come from them.</label></li>
-          <li><label><input type="checkbox" id="c3"> Talk for a few seconds. The IN 1 meter should peak between −12 and −6 dBFS; turn the input 1 knob if it doesn't.</label></li>
+          <li><label><input type="checkbox" id="c3"> Mic 2 to 5 cm from your mouth. Talk for a few seconds and watch the <code>P4 Mic</code> meter in the OBS Audio Mixer, not the P4next bar (it has no numbers). Loud words should peak between −12 and −6 dB, in the yellow and never red; turn the input 1 knob if they don't. Then stay quiet for a few seconds: the meter should barely flicker at the left edge.</label></li>
           <li><label><input type="checkbox" id="c4"> Start OBS recording.</label></li>
           <li><label><input type="checkbox" id="c5"> Press REC on the P4next. Check that the red light is on and the timer is counting. Then tap <strong>pad A</strong> once: that press lands on both OBS and the card, and ripa uses it to line them up.</label></li>
         </ol>
@@ -405,6 +405,8 @@ ol { margin: 0; padding-left: 22px; display: grid; gap: 8px; max-width: 68ch; }
         <li>In OBS, scene <code>Call P4</code>: three Audio Input Capture sources on <code>ZOOM P4next</code>, downmixing off. <code>P4 Mic</code> Ch 1 / Ch 1 on tracks 1 and 2, <code>P4 Computer</code> Ch 7 / Ch 8 on tracks 1 and 3, <code>P4 Marker</code> Ch 9 / Ch 10 on track 4 only. Monitoring off, Global Audio Devices disabled.</li>
         <li>Set the P4next's date and time, so its files can be matched to OBS by start time if no marker press is found.</li>
         <li>Mute inputs 2 to 4 on the P4next (MUTE 2–4 lit) so the empty jacks don't add noise. Leave MUTE 1 off.</li>
+        <li>Leave the OBS fader for <code>P4 Mic</code> at 0 dB. The mixer meter reads after the fader, so a lowered fader makes the level check read low.</li>
+        <li>Fix noise at the mic, not in processing. The PodMic is a dynamic mic with low output: sit close so the input 1 knob can stay low, since every halving of distance buys about 6 dB of voice over hiss. Point the back of the mic at any fan, vent or computer you can't turn off. If the OBS meter sits above the left edge while the room is quiet, find the source before adding gain.</li>
       </ol>
     </section>
   </div>

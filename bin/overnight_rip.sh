@@ -57,6 +57,14 @@ human() {
         printf "%s%.2f %s", (s<0)?"-":"", b, u[i] }'
 }
 
+ts() { date '+%Y-%m-%d %H:%M:%S'; }
+
+elapsed() {  # seconds since $1, as H:MM:SS or M:SS
+    local s=$(( $(date +%s) - $1 )) h m
+    h=$((s / 3600)); m=$((s % 3600 / 60)); s=$((s % 60))
+    if [ "$h" -gt 0 ]; then printf '%d:%02d:%02d' "$h" "$m" "$s"; else printf '%d:%02d' "$m" "$s"; fi
+}
+
 same_length() {  # $1 mkv, $2 mp4
     local a b
     a=$(duration "$1"); b=$(duration "$2")
@@ -67,6 +75,8 @@ mkvs=()
 while IFS= read -r -d '' f; do mkvs+=("$f"); done \
     < <(find "$ROOT" -name '*.mkv' -not -path '*/.Trash/*' -print0 | sort -z)
 
+run_start=$(date +%s)
+echo "[$(ts)] overnight_rip started"
 echo "overnight_rip: ${#mkvs[@]} mkv file(s) under $ROOT"
 echo "log: $LOG"
 [ "$DRY_RUN" = 1 ] && echo "DRY RUN: nothing will be ripped, rendered, or trashed"
@@ -102,10 +112,12 @@ count() { [ -z "$1" ] && echo 0 || printf '%s' "$1" | grep -c ''; }
 echo "ripa needed for $(count "$ripa_recs") recording(s), ripv needed in $(count "$ripv_dirs") day dir(s)"
 
 if [ "$DRY_RUN" != 1 ]; then
+    n_ripa=$(count "$ripa_recs"); n_ripv=$(count "$ripv_dirs"); i=0
     while IFS= read -r mkv; do
         [ -n "$mkv" ] || continue
         dir=$(dirname "$mkv"); name=$(basename "$mkv" .mkv)
-        echo ""; echo "== ripa: $mkv"
+        i=$((i + 1)); step_start=$(date +%s)
+        echo ""; echo "== [$(ts)] ripa $i/$n_ripa: $mkv"
         stage=$(mktemp -d "${TMPDIR:-/tmp}/overnight-ripa.XXXXXX") || {
             echo "  ✗ could not create a staging directory; skipping"; continue; }
         ln -s "$mkv" "$stage/$name.mkv"
@@ -117,16 +129,21 @@ if [ "$DRY_RUN" != 1 ]; then
             echo "  ✗ ripa failed for $name"
         fi
         rm -rf "$stage"
+        echo "== [$(ts)] ripa $i/$n_ripa done in $(elapsed "$step_start")"
     done <<< "$ripa_recs"
+    i=0
     while IFS= read -r dir; do
         [ -n "$dir" ] || continue
-        echo ""; echo "== ripv: $dir"
+        i=$((i + 1)); step_start=$(date +%s)
+        echo ""; echo "== [$(ts)] ripv $i/$n_ripv: $dir"
         bash "$RIPV" "$dir" < /dev/null || echo "  ✗ ripv exited non-zero for $dir"
+        echo "== [$(ts)] ripv $i/$n_ripv done in $(elapsed "$step_start")"
     done <<< "$ripv_dirs"
 fi
 
 # Pass 2: verify and trash.
 echo ""; echo "--------------------------"
+echo "[$(ts)] checking outputs and trashing finished mkvs"
 trashed=0; kept=0; mkv_bytes=0; mp4_bytes=0
 for mkv in "${mkvs[@]}"; do
     dir=$(dirname "$mkv"); name=$(basename "$mkv" .mkv); rec="$dir/$name"
@@ -163,3 +180,4 @@ echo "Trashed $trashed mkv, kept $kept"
 echo "mkv moved to Trash:  $(human "$mkv_bytes")"
 echo "new mp4 written:     $(human "$mp4_bytes")"
 echo "Space saved:         $(human $((mkv_bytes - mp4_bytes)))  (freed once the Trash is emptied)"
+echo "[$(ts)] overnight_rip finished in $(elapsed "$run_start")"

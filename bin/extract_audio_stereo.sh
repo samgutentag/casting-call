@@ -30,6 +30,16 @@
 # PLAY-key marks become markers, and a health line per track lands in
 # parts/health.txt. With no card take, none of this runs.
 #
+# Audio-only calls (2026-11-20 on): when OBS crashed or would not open, copy the
+# call's card take (MIC1, USB, SOUND_PAD, optional stereo mix) into a call folder
+# in the day folder, with any screenshots from the call. A folder holding a take
+# that no .mkv in the day claims is transcribed as a recording with no video
+# (casting_call.audioonly packs the take into one temporary multi-track file);
+# its outputs land in that folder, and its screenshots are placed on the call's
+# timeline as marker frames (casting_call.shots). Rerun just that step after
+# adding screenshots later: python3 -m casting_call.shots <call_dir> <txt>.
+# CARD_CLOCK_OFFSET=<s> corrects a P4next clock running behind the Mac.
+#
 # The .mkv is the canonical recording and is read directly (no remux needed for
 # transcription). For a playable video, render one separately with
 # convert_video.sh (ripv).
@@ -156,6 +166,21 @@ fi
 shopt -s nullglob
 recordings=("$INPUT_DIR"/*.mkv "$INPUT_DIR"/*.mp4)
 shopt -u nullglob
+
+# Audio-only calls: folders holding a P4next card take that no recording owns.
+n_audio_only=0
+if [ -d "$INPUT_DIR" ]; then
+    abs_input=$(cd "$INPUT_DIR" && pwd)
+    while IFS=$'\t' read -r ao_dir ao_take ao_problem; do
+        [ -n "$ao_dir" ] || continue
+        if [ -n "$ao_problem" ]; then
+            echo "⚠  Card take $ao_take in $(basename "$ao_dir")/ skipped, $ao_problem"
+            echo "   (still copying? rerun once the copy finishes)"
+            continue
+        fi
+        recordings+=("$ao_dir"); n_audio_only=$((n_audio_only + 1))
+    done < <(cd "$REPO_DIR" && python3 -m casting_call.audioonly find "$abs_input")
+fi
 
 # ── helpers ──────────────────────────────────────────────────────────────────
 get_duration() {
@@ -486,18 +511,27 @@ transcribe_both_deepgram() {
 run_began=$(now)
 total=${#recordings[@]}
 echo "Found $total recording(s) (.mkv/.mp4)"
+[ "$n_audio_only" -gt 0 ] && echo "  of which $n_audio_only audio-only (card take, no video)"
 [ "$TRANSCRIBER" = "whisper" ] && echo "Model: $WHISPER_MODEL"
 echo "Layout: 4 tracks = master, [${YOU_LABEL}], [${CALLER_LABEL}], markers | 3 tracks = [${YOU_LABEL}], [${CALLER_LABEL}], markers"
 echo ""
 if [ "$total" -eq 0 ]; then
-    echo "Nothing to do. Point this at a folder of OBS .mkv recordings."; exit 0
+    echo "Nothing to do. Point this at a folder of OBS .mkv recordings or card-take call folders."; exit 0
 fi
 
 current=0
 for input_file in "${recordings[@]}"; do
-    filename=$(basename "$input_file"); filename="${filename%.*}"
     current=$((current + 1))
-    rec_dir="$INPUT_DIR/$filename"
+    audio_only=0
+    if [ -d "$input_file" ]; then
+        # Audio-only call: the folder is both the source and the output folder.
+        audio_only=1
+        rec_dir="$input_file"; filename=$(basename "$rec_dir")
+    else
+        filename=$(basename "$input_file"); filename="${filename%.*}"
+        rec_dir="$INPUT_DIR/$filename"
+    fi
+    STEPS_TOTAL=$((6 + audio_only))   # audio-only adds the screenshots step
     parts_dir="$rec_dir/parts"
     txt_out="$rec_dir/${filename}.txt"
     combined_mp3="$rec_dir/${filename}.mp3"
@@ -522,6 +556,15 @@ for input_file in "${recordings[@]}"; do
 
     if [ -f "$txt_out" ]; then
         echo "  ⏭  Transcript already exists, skipping"; continue
+    fi
+    tmp_take="/tmp/whisper_${filename}_take.mka"
+    if [ "$audio_only" = "1" ]; then
+        if ! take_layout=$( cd "$REPO_DIR" && python3 -m casting_call.audioonly mux "$rec_dir" "$tmp_take" ); then
+            echo "  ✗ Could not read the card take in $rec_dir; skipping."
+            rm -f "$tmp_take"; continue
+        fi
+        echo "  → Audio-only call from the card take ($take_layout), no video"
+        input_file="$tmp_take"
     fi
     n_tracks=$(audio_track_count "$input_file")
     if [ "${n_tracks:-0}" -lt 2 ]; then
@@ -604,8 +647,16 @@ for input_file in "${recordings[@]}"; do
     # or transcribes them. Skipped entirely without a card take.
     card_cues=""; card_filled_caller=""
     rm -f "$tmp_card_header" "$tmp_card_cues" "$tmp_card_filled"
-    card_note=$( cd "$REPO_DIR" && python3 -m casting_call.card find "$rec_dir" --video "$input_file" )
-    card_found=$?
+    if [ "$audio_only" = "1" ]; then
+        # The card IS the recording: nothing to line up or fill. Its PLAY-key
+        # marks are already on the take's own clock.
+        card_note=""; card_found=1
+        card_cues=$( cd "$REPO_DIR" && python3 -m casting_call.audioonly cues "$rec_dir" )
+        printf '# audio: P4next card take only (no OBS recording, no video)\n' > "$tmp_card_header"
+    else
+        card_note=$( cd "$REPO_DIR" && python3 -m casting_call.card find "$rec_dir" --video "$input_file" )
+        card_found=$?
+    fi
     if [ "$card_found" -ne 0 ] && [ -n "$card_note" ]; then
         echo "  ⚠  $card_note"
     fi
@@ -623,6 +674,8 @@ for input_file in "${recordings[@]}"; do
         card_cues=$(cat "$tmp_card_cues" 2>/dev/null)
         card_filled_caller=$(cat "$tmp_card_filled" 2>/dev/null)
         step_done "card take" ok "$step_began" "lined up, dropouts checked"
+    elif [ "$audio_only" = "1" ]; then
+        step_done "card take" ok "$step_began" "audio-only call, the take is the recording"
     else
         step_done "card take" skipped "$step_began" "no take found"
     fi
@@ -752,8 +805,10 @@ for input_file in "${recordings[@]}"; do
     # where there is nothing to merge with.
     # OBS in Safe Mode (after a crash) runs without obs-websocket, so the Stream
     # Deck cannot play a single clip and the call looks like nothing was pressed.
-    safe_note=$( cd "$REPO_DIR" && python3 -m casting_call.obslog "$input_file" )
-    [ -n "$safe_note" ] && echo "  ⚠  $safe_note"
+    if [ "$audio_only" != "1" ]; then
+        safe_note=$( cd "$REPO_DIR" && python3 -m casting_call.obslog "$input_file" )
+        [ -n "$safe_note" ] && echo "  ⚠  $safe_note"
+    fi
 
     step_start "Markers + frames"
     step_began=$(now)
@@ -785,6 +840,14 @@ for input_file in "${recordings[@]}"; do
             --parts-out "$parts_dir/markers.txt" | sed 's/^/  → /' )
         n_marks=$(grep -c '\[MARKER\]' "$txt_out" 2>/dev/null)
         step_done "markers + frames" ok "$step_began" "${n_marks:-0} marker(s)"
+    fi
+
+    # Audio-only: the screenshots in the call folder are the frames.
+    if [ "$audio_only" = "1" ]; then
+        step_start "Screenshots"
+        step_began=$(now)
+        ( cd "$REPO_DIR" && python3 -m casting_call.shots "$rec_dir" "$txt_out" | sed 's/^/  → /' )
+        step_done "screenshots" ok "$step_began"
     fi
 
     # Relabel Caller lines from a caption-derived speaker timeline, if present.
@@ -819,7 +882,7 @@ print(f\"  ✓ {r['attributed_lines']}/{r['caller_lines']} Caller lines attribut
         cat "${head_files[@]}" "$txt_out" > "$txt_out.tmp" && mv "$txt_out.tmp" "$txt_out"
     fi
 
-    rm -f "$tmp_you" "$tmp_caller" "$tmp_mk" "$tmp_srt_you" "$tmp_srt_caller" \
+    rm -f "$tmp_you" "$tmp_caller" "$tmp_mk" "$tmp_srt_you" "$tmp_srt_caller" "$tmp_take" \
         "$tmp_card_header" "$tmp_card_cues" "$tmp_card_filled" "$tmp_engine_header"
 
     echo ""

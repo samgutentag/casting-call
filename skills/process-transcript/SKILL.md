@@ -131,7 +131,7 @@ error.
     presses are clearly wrong, and say so in `LEGACY_NOTE`.
   - Names are short noun phrases drawn from what is said ("Pricing", "Migration
     timeline"). Never "Topic 2". Add a one-line lede only when the name is thin.
-- **Marker summaries.** For each `marker` item, 1 to 2 sentences in `ONE` on what
+- **Marker summaries.** For each `marker` and `screen` item, 1 to 2 sentences in `ONE` on what
   was being discussed around the press, from its `context`. If anyone asked for
   something or committed to something in that window, name it in the summary
   ("Corey asked for the eval numbers by Friday") and also add it to `INFERRED`
@@ -284,7 +284,7 @@ acts on sits above the fold; everything else is in one closed disclosure.
   ordinary page, which is what every pre-topic-key transcript will do.
 - **Kind labels** on each item: `action-me` → `Yours` (class `mine`), `action-them`
   → `Theirs` (class `theirs`), `question` → `Question` (class `ask`), `action` →
-  `Owner unclear`, `marker` → `Marked` (class `mark`), and `important` / `quote` /
+  `Owner unclear`, `marker` → `Marked` (class `mark`), `screen` → `Screenshot` (class `mark`), and `important` / `quote` /
   `video` / `note` under their own names with no color class.
 - **"said out loud"** badge when `source` is `aside` or `paired` is true.
 - **`inferred`** badge (or the entry's own badge) on sweep items, in the roll-up
@@ -407,6 +407,19 @@ OSA
 ```
 
 ## Error handling
+
+- **Audio-only call** (header line `# audio: P4next card take only`). OBS was
+  down, so `ripa` transcribed the P4next card take and there is no video. What
+  changes:
+  - No video, so no caption names: the far side is `[Caller]` throughout. Name
+    people in the summary and one-liners only when the talk makes it plain
+    ("thanks Corey"); never guess a name onto a line.
+  - The frames are Sam's own screenshots. A pad press may carry one as its
+    `frame`; any screenshot no press claimed is its own `screen` item, a marked
+    moment like a press. Summarize it the same way, saying what it shows when
+    the talk around it is thin. `screenshot` is null on every item.
+  - Say "Audio only: OBS was down, screenshots stand in for video." in one line
+    under the summary (`LEGACY_NOTE`).
 
 - **No `audio_path`:** no `<audio>`, timestamps render as disabled buttons.
 - **No video, or a null screenshot on a `video` item:** the "no frame available"

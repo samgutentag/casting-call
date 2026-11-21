@@ -122,6 +122,30 @@ call_logs/2026-w47/2026-11-17/
 watch-video soundtrack. An unrenamed take folder in the day folder is paired by start
 time instead. Press pad A once right after starting both recorders.
 
+## Audio-only calls (OBS down)
+
+When OBS crashes or will not open, the P4next card still has the call. Copy the take's
+files (at least `_MIC1.wav`, `_USB.wav`, `_SOUND_PAD.wav`; the stereo `<take>.wav` is
+optional, MIC2 to MIC4 are ignored) into a call folder in the day folder, and drop the
+call's screenshots in beside them:
+
+```
+call_logs/2026-w47/2026-11-20/
+  2026-11-20-email-lifecycle/        <- rename before ripa; outputs are named after it
+    261120_103044_MIC1.wav  261120_103044_USB.wav  261120_103044_SOUND_PAD.wav
+    Screenshot 2026-11-20 at 10.41.07 AM.png ...
+```
+
+`ripa <day>` transcribes any folder holding a card take that no `.mkv` claims, with
+no video: no caption names (the far side stays `[Caller]`), pad presses still become
+markers, and each screenshot is placed on the call by its capture time (file name,
+then EXIF, then file time). A screenshot within 60 s of a press becomes that press's
+frame; the rest show up as their own marked moments. A take still copying is skipped
+with a note; rerun once the copy finishes. Added screenshots later? Rerun only that
+step: `python3 -m casting_call.shots <call_dir> <call_dir>/<name>.txt`. The P4next
+clock is set by hand, so if screenshots land off, `CARD_CLOCK_OFFSET=<seconds the
+P4next runs behind the Mac>` corrects it.
+
 ## Typical session
 
 ```bash

@@ -34,10 +34,10 @@ KIND = {
     "important": ("Important", ""), "quote": ("Quote", ""),
     "video": ("On screen", ""), "note": ("Note", ""), "topic": ("Topic", ""),
     "flag": ("Flag", ""), "follow": ("Follow up", ""),
-    "marker": ("Marked", "mark"),
+    "marker": ("Marked", "mark"), "screen": ("Screenshot", "mark"),
 }
 # Types whose evidence fold carries a screen grab.
-SCREEN_TYPES = ("video", "marker")
+SCREEN_TYPES = ("video", "marker", "screen")
 # INFERRED owner -> item type. The sweep files into the same buckets as presses.
 OWNER = {"me": "action-me", "them": "action-them", "unclear": "action",
          "question": "question"}

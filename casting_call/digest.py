@@ -44,6 +44,10 @@ from casting_call.transcript import is_far_side, parse_transcript
 # around it, and 30s is too little to tell a topic from a passing remark.
 MARKER_WINDOW = 90
 
+# A screenshot Sam took on an audio-only call that no pad press claimed
+# (casting_call.shots). Like a press, it says only "this moment matters".
+SCREEN_TYPE = "screen"
+
 # Types that get a screenshot preview in the digest.
 SCREENSHOT_TYPES = ("video", SINGLE_TYPE)
 
@@ -270,7 +274,7 @@ def build_digest_from_entries(entries, window_seconds=30, video_path=None,
     by_type = {}
     items = []
     for m in markers:
-        single = m["type"] == SINGLE_TYPE
+        single = m["type"] in (SINGLE_TYPE, SCREEN_TYPE)
         window = max(window_seconds, MARKER_WINDOW) if single else window_seconds
         moment = {
             "type": m["type"],

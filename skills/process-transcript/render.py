@@ -378,7 +378,9 @@ def summary_doc(digest, L, people, duration):
 
 
 def summary_path(digest, out):
-    name = digest.get("name") or Path(out).name.removesuffix(".html").removesuffix("-call")
+    # Named after the page, not the recording: a call-folder page
+    # (<day>/design-system.html) gets design-system-summary.json beside it.
+    name = Path(out).name.removesuffix(".html").removesuffix("-call")
     return Path(out).with_name(f"{name}-summary.json")
 
 

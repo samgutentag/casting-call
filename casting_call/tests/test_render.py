@@ -137,3 +137,11 @@ def test_speaking_section_reads_caption_names(tmp_path):
     html = render.speaking_html(_lines([(0, "You", "a"), (5, "Corey", "b")]), 20, str(tx), None)
     assert "How names were found" in html and "1 far-side lines" in html
     assert "speakSeek" not in html.split("<svg")[1].split(">")[0]
+
+
+def test_summary_json_named_after_call_folder_page(tmp_path):
+    d = _digest()
+    d["name"] = "2026-12-07 11-31-57"
+    render.render_call(d, _lang(), tmp_path / "design-system.html")
+    assert (tmp_path / "design-system-summary.json").exists()
+    assert not (tmp_path / "2026-12-07 11-31-57-summary.json").exists()

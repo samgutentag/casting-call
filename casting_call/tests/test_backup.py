@@ -95,6 +95,25 @@ def test_caption_lines_keep_the_caption_column_and_drop_everything_else():
     ]
 
 
+
+def test_names_found_in_a_dimmer_meet_window():
+    # A quarter-screen Meet window (2026-12-07): names at 191, text at ~238,
+    # below the fixed full-screen band, so names come from the frame's own text.
+    rows = [
+        (1, [(700, 100, 120, 22, 'River'), (830, 100, 150, 22, 'Romney')]),
+        (2, _body(700, 140, 'tokens ship today components next')),
+        (3, _body(700, 180, 'and then the docs site')),
+    ]
+    gray = np.full((300, 1600), 19, dtype=np.uint8)
+    for _, words in rows:
+        for left, top, w, h, text in words:
+            gray[top:top + h, left:left + w] = 191 if text in ('River', 'Romney') else 238
+    assert caption_lines(_tsv(rows), gray=gray) == [
+        ('River Romney', True),
+        ('tokens ship today components next', False),
+        ('and then the docs site', False),
+    ]
+
 def test_a_short_reply_with_no_text_under_it_is_not_a_speaker():
     rows = [(1, _body(700, 100, 'we can do that')), (2, [(700, 140, 60, 20, 'Yes.')])]
     gray = np.full((300, 1200), 255, dtype=np.uint8)

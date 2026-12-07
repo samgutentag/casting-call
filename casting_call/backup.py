@@ -57,6 +57,12 @@ LABEL_MAX = 25            # tallest word in a speaker-name line (fallback, no pi
 # recordings: names peak at 211-212, caption text at 255, chat at ~230, tile
 # labels at 254. Brightness separates them far better than size does.
 LABEL_GREY = (200, 222)
+# A Meet window that is not full screen renders dimmer: on 2026-12-07 names
+# peaked at 190-196 with caption text at 230-250, so the fixed band above read
+# no names at all. Names sit at 0.80-0.83 of the caption text's brightness at
+# every size measured (211/255 full screen), chat at 0.90, so the band is
+# taken relative to the frame's own caption text whenever there is some.
+LABEL_RATIO = (0.74, 0.88)
 ALIGN_TOL = 25            # a caption line starts this close to the column edge
 WORD_GAP = 80             # wider than this between words = a different panel
 
@@ -102,12 +108,24 @@ def _median(vals):
     return vals[len(vals) // 2]
 
 
-def _is_grey(gray, w):
+def _peak(gray, w):
     box = gray[w['top']:w['top'] + w['h'], w['left']:w['left'] + w['w']]
-    if box.size == 0:
-        return False
-    peak = float(np.percentile(box, 98))
-    return LABEL_GREY[0] <= peak <= LABEL_GREY[1]
+    return float(np.percentile(box, 98)) if box.size else None
+
+
+def _is_grey(gray, w, band=LABEL_GREY):
+    peak = _peak(gray, w)
+    return peak is not None and band[0] <= peak <= band[1]
+
+
+def _grey_band(gray, segs):
+    """The name brightness band for this frame, from its caption text's peak."""
+    peaks = [p for seg in segs if len(seg) >= 3 for w in seg
+             if (p := _peak(gray, w)) is not None]
+    if not peaks:
+        return LABEL_GREY
+    body = _median(peaks)
+    return (LABEL_RATIO[0] * body, LABEL_RATIO[1] * body)
 
 
 def caption_lines(tsv_text, u=1.0, gray=None):
@@ -129,22 +147,25 @@ def caption_lines(tsv_text, u=1.0, gray=None):
         return []
     edge = starts.most_common(1)[0][0] * 10 * u
 
-    out = []
+    column = []
     for segs in rows:
         # Avatars sit just left of the edge and would drag a label's start off it.
         words = [w for seg in segs for w in seg if w['left'] >= edge - 10 * u]
         segs = _segments(words, WORD_GAP * u)
-        if not segs or abs(segs[0][0]['left'] - edge) > ALIGN_TOL * u:
-            continue
-        seg = segs[0]
+        if segs and abs(segs[0][0]['left'] - edge) <= ALIGN_TOL * u:
+            column.append(segs[0])
+    band = _grey_band(gray, column) if gray is not None else None
+
+    out = []
+    for seg in column:
         text = ' '.join(w['text'] for w in seg)
         if len(re.sub(r'[^a-zA-Z]', '', text)) < 2 or JUNK_RE.search(text) or is_gibberish(text):
             continue
         if gray is not None:
             # An avatar's edge can OCR as a stray "a" or "@" in front of a name.
-            while len(seg) > 1 and len(seg[0]['text']) <= 2 and not _is_grey(gray, seg[0]):
+            while len(seg) > 1 and len(seg[0]['text']) <= 2 and not _is_grey(gray, seg[0], band):
                 seg = seg[1:]
-            is_label = len(seg) <= 4 and all(_is_grey(gray, w) for w in seg)
+            is_label = len(seg) <= 4 and all(_is_grey(gray, w, band) for w in seg)
             if is_label:
                 text = ' '.join(w['text'] for w in seg)
         else:

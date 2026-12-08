@@ -55,10 +55,25 @@ fmt_secs() {  # whole seconds -> H:MM:SS or M:SS
 # 5%, plus one every 5 minutes even if the percentage hasn't moved. Plain lines,
 # no carriage returns, so the overnight log stays readable and a stall shows as
 # a gap in the timestamps.
+#
+# When a terminal is attached, a live bar is also drawn on /dev/tty, which
+# bypasses ripo's log so the log keeps only the plain lines. RIPV_BAR=0 turns
+# the bar off.
+tty_ok() { [ "${RIPV_BAR:-1}" != 0 ] && { : > /dev/tty; } 2>/dev/null; }
+
+draw_bar() {  # $1 pct, $2 done secs, $3 total secs, $4 speed, $5 eta secs
+    local w=30 fill bar
+    fill=$(( $1 * w / 100 )); [ "$fill" -gt "$w" ] && fill=$w
+    bar=$(printf '%*s' "$fill" '' | tr ' ' '#')$(printf '%*s' $((w - fill)) '' | tr ' ' '-')
+    printf '\r\033[K  [%s] %3d%%  %s / %s  %s%s' "$bar" "$1" "$(fmt_secs "$2")" "$(fmt_secs "$3")" \
+        "${4:-?}" "${5:+  eta $(fmt_secs "$5")}" > /dev/tty
+}
+
 encode_progress() {
-    local dur_us next=5 last_print t_us=0 speed="" key val pct eta
+    local dur_us next=5 last_print t_us=0 speed="" key val pct eta bar=0
     dur_us=$(awk -v d="${1:-0}" 'BEGIN{printf "%d", d*1000000}')
     last_print=$(date +%s)
+    tty_ok && bar=1
     while IFS='=' read -r key val; do
         case "$key" in
             out_time_us) [[ "$val" =~ ^[0-9]+$ ]] && t_us=$val ;;
@@ -67,9 +82,11 @@ encode_progress() {
                 [ "$val" = end ] && break
                 [ "$dur_us" -gt 0 ] || continue
                 pct=$((t_us * 100 / dur_us))
+                eta=$(awk -v r="$((dur_us - t_us))" -v s="${speed%x}" \
+                    'BEGIN{ if (s+0 > 0) printf "%d", r/1000000/s; else print "" }')
+                [ "$bar" = 1 ] && draw_bar "$pct" $((t_us / 1000000)) $((dur_us / 1000000)) "$speed" "$eta"
                 if [ "$pct" -ge "$next" ] || [ $(( $(date +%s) - last_print )) -ge 300 ]; then
-                    eta=$(awk -v r="$((dur_us - t_us))" -v s="${speed%x}" \
-                        'BEGIN{ if (s+0 > 0) printf "%d", r/1000000/s; else print "" }')
+                    [ "$bar" = 1 ] && printf '\r\033[K' > /dev/tty
                     printf '  [%s] %3d%%  %s / %s  speed %s%s\n' "$(date +%H:%M:%S)" "$pct" \
                         "$(fmt_secs $((t_us / 1000000)))" "$(fmt_secs $((dur_us / 1000000)))" \
                         "${speed:-?}" "${eta:+  eta $(fmt_secs "$eta")}"
@@ -79,6 +96,7 @@ encode_progress() {
                 ;;
         esac
     done
+    [ "$bar" = 1 ] && printf '\r\033[K' > /dev/tty
     cat > /dev/null  # drain anything left so ffmpeg never blocks on a full pipe
 }
 

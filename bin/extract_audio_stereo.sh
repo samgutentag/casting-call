@@ -55,6 +55,7 @@
 #   markers -> relabel if a speakers.json exists.
 #
 # Usage: extract_audio_stereo.sh [directory] [whisper_model_path]
+# <name> is the call folder in the call-folder layout, else the .mkv stem (bin/layout.sh).
 # Output: <name>/<name>.txt (merged) + <name>/<name>.mp3 (combined) + <name>/parts/<track>.{mp3,txt}
 #
 # Dependencies: brew install whisper-cpp ffmpeg
@@ -112,6 +113,7 @@ if [ "${RIPA_PLAIN:-0}" != "1" ] && [ -t 1 ] && command -v gum &>/dev/null; then
 WHISPER_BIN="whisper-cli"
 WHISPER_METAL_RESOURCES="$(brew --prefix whisper-cpp)/share/whisper-cpp"
 REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+source "$REPO_DIR/bin/layout.sh"
 
 # Check dependencies
 if ! command -v "$WHISPER_BIN" &>/dev/null; then
@@ -528,7 +530,7 @@ for input_file in "${recordings[@]}"; do
         audio_only=1
         rec_dir="$input_file"; filename=$(basename "$rec_dir")
     else
-        filename=$(basename "$input_file"); filename="${filename%.*}"
+        filename=$(rec_name "$input_file")
         rec_dir="$INPUT_DIR/$filename"
     fi
     STEPS_TOTAL=$((6 + audio_only))   # audio-only adds the screenshots step

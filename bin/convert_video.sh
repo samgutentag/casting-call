@@ -31,6 +31,7 @@
 
 INPUT_DIR="${1:-.}"
 REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+source "$REPO_DIR/bin/layout.sh"
 # Absolute, because the card lookups below run from inside REPO_DIR.
 if [ ! -d "$INPUT_DIR" ]; then
     echo "Error: directory not found: $INPUT_DIR"; exit 1
@@ -86,7 +87,7 @@ echo "Audio: card stereo mix if lined up, else master mix (Track 1) on 4-track f
 echo "--------------------------"
 
 for input_file in "${recordings[@]}"; do
-    filename=$(basename "$input_file"); filename="${filename%.*}"
+    filename=$(rec_name "$input_file")
     current=$((current + 1))
     rec_dir="$INPUT_DIR/$filename"
     out="$rec_dir/${filename}.mp4"

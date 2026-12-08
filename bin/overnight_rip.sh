@@ -26,6 +26,7 @@ ROOT="${1:-$HOME/Desktop/call_logs}"
 BIN="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 RIPA="$BIN/extract_audio_stereo.sh"
 RIPV="$BIN/convert_video.sh"
+source "$BIN/layout.sh"
 DRY_RUN="${DRY_RUN:-0}"
 LOG="$ROOT/overnight-rip-$(date +%Y%m%d-%H%M%S).log"
 
@@ -93,7 +94,7 @@ add_line() {  # $1 list variable name, $2 value to append once
     eval "$1=\"\$cur\$2\"\$'\\n'"
 }
 for mkv in "${mkvs[@]}"; do
-    dir=$(dirname "$mkv"); name=$(basename "$mkv" .mkv); rec="$dir/$name"
+    dir=$(dirname "$mkv"); name=$(rec_name "$mkv"); rec="$dir/$name"
     if [ ! -s "$rec/$name.mp3" ] || [ ! -s "$rec/$name.txt" ]; then
         add_line ripa_recs "$mkv"
     fi
@@ -115,12 +116,12 @@ if [ "$DRY_RUN" != 1 ]; then
     n_ripa=$(count "$ripa_recs"); n_ripv=$(count "$ripv_dirs"); i=0
     while IFS= read -r mkv; do
         [ -n "$mkv" ] || continue
-        dir=$(dirname "$mkv"); name=$(basename "$mkv" .mkv)
+        dir=$(dirname "$mkv"); name=$(rec_name "$mkv")
         i=$((i + 1)); step_start=$(date +%s)
         echo ""; echo "== [$(ts)] ripa $i/$n_ripa: $mkv"
         stage=$(mktemp -d "${TMPDIR:-/tmp}/overnight-ripa.XXXXXX") || {
             echo "  ✗ could not create a staging directory; skipping"; continue; }
-        ln -s "$mkv" "$stage/$name.mkv"
+        ln -s "$mkv" "$stage/$(basename "$mkv")"   # keep the OBS name: card pairing reads its timestamp
         [ -f "$dir/speakers.json" ] && ln -s "$dir/speakers.json" "$stage/speakers.json"
         if bash "$RIPA" "$stage" < /dev/null && [ -d "$stage/$name" ]; then
             mkdir -p "$dir/$name" && cp -R "$stage/$name/." "$dir/$name/" \
@@ -146,7 +147,7 @@ echo ""; echo "--------------------------"
 echo "[$(ts)] checking outputs and trashing finished mkvs"
 trashed=0; kept=0; mkv_bytes=0; mp4_bytes=0
 for mkv in "${mkvs[@]}"; do
-    dir=$(dirname "$mkv"); name=$(basename "$mkv" .mkv); rec="$dir/$name"
+    dir=$(dirname "$mkv"); name=$(rec_name "$mkv"); rec="$dir/$name"
     missing=()
     [ -s "$rec/$name.mp3" ] || missing+=(mp3)
     [ -s "$rec/$name.txt" ] || missing+=(txt)

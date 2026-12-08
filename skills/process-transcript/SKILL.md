@@ -60,7 +60,16 @@ for day, paths in group_by_day(find_transcripts(t), t):
 | one day directory | its call pages + `<day>/<day>-day.html` |
 | a parent of day directories | every call page, every day page, and `index.html` at the target |
 
-A transcript is **unprocessed** if no `<name>-call.html` sits next to it. Skip
+Where a call's page goes depends on its layout, and `casting_call.discover.page_path`
+is the one place that decides it:
+
+- **Call folder** (the standard from 2026-12-07): `<day>/<call>/<call>/<call>.txt`,
+  where `ripa` named the outputs after the call folder. The page goes **beside the
+  folder** as `<day>/<call>.html`, its summary as `<day>/<call>-summary.json`.
+- **Anything older**: `<name>-call.html` next to the transcript.
+
+A transcript is **unprocessed** if `is_processed(txt)` is false (no page at
+`page_path(txt)`). Skip
 processed ones unless Sam says to reprocess or force. Day and index pages are
 always rewritten, since a new call changes them.
 
@@ -180,7 +189,8 @@ per author.
 ```bash
 SK=~/.claude/skills/process-transcript
 python3 $SK/render.py call --digest d.json --lang lang.py \
-    --transcript <name>.txt --out <name>-call.html
+    --transcript <name>.txt --out "$(cd ~/Developer/casting-call && python3 -c \
+        'import sys; from casting_call.discover import page_path; print(page_path(sys.argv[1]))' <txt>)"
 ```
 
 `--transcript` gives each sweep item its context lines. The renderer writes the
@@ -348,13 +358,19 @@ is a JSON array of `rollupday.day_summary` results, newest first.
   `index-template.html`. One card per day, **newest first**, linking to the day
   page. This is the page Sam opens in the morning, so it leads with what is
   outstanding, not with how many calls happened.
+- **Whole `call_logs` tree** (week folders of day folders): after any run, rebuild
+  the browse pages with `python3 $SK/browse.py --root ~/Desktop/call_logs`. It writes
+  the top `index.html` (open asks from the last three weeks, then one card per
+  week), a `<week>/<week>-week.html` per week, and a simple day page for any day
+  without one, all from the call pages and their `-summary.json`. It never
+  overwrites a day page from `render.py day` or a hand-written week page.
 - Links between pages are **relative**, so the whole tree can be moved or copied
   without breaking. A day page links to a call as `<name>/<name>-call.html` and
   back to the index as `../index.html`.
 
 ### 5. Write and open
 
-Write `<same-dir>/<name>-call.html` per call. Open in **Chrome**, skipping
+Write each call's page at `page_path(txt)`. Open in **Chrome**, skipping
 anything already in a tab (helper below). When the run produced day and index
 pages, **open only the index** and print the paths of the rest: it is the entry
 point and everything else is one click away.
@@ -370,7 +386,7 @@ For 1-2 transcripts, inline. For 3+ (a backlog, an overnight run):
 - Dispatch one subagent per transcript, all in the same message so they run in
   parallel. Resolve the unprocessed list first; subagents are independent because
   each writes a different file.
-- Each subagent does steps 1-3 and writes only its own `<name>-call.html`. It does
+- Each subagent does steps 1-3 and writes only its own page at `page_path(txt)`. It does
   **not** open Chrome, which is shared state and would race, and it does **not**
   write day or index pages, which need every call to be finished first.
 - You do steps 4 and 5 once, after they all finish, and report a roll-up:

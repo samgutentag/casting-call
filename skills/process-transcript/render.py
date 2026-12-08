@@ -25,6 +25,11 @@ import sys
 from pathlib import Path
 from urllib.parse import quote
 
+# The repo root, so the page-path rule lives in one place (casting_call.discover)
+# even when this file runs through the ~/.claude/skills symlink.
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+from casting_call.discover import DAY_RE, find_transcripts, page_path  # noqa: E402
+
 HERE = Path(__file__).parent
 e = html.escape
 
@@ -710,8 +715,17 @@ def render_call(digest, L, out, transcript=None, digest_path=None):
     return page
 
 
+def call_href(digest, out_dir):
+    """Link from a page in out_dir to a call's notes page, wherever its layout put it."""
+    tp = digest.get("transcript_path")
+    if tp:
+        return quote(os.path.relpath(page_path(tp), out_dir))
+    return f'{digest["name"]}/{digest["name"]}-call.html'
+
+
 def render_day(day, digests, L, out):
     head, tpl = shell("day-template.html", L.DAY_LABEL)
+    hrefs = {d["name"]: call_href(d, Path(out).parent) for d in digests}
     parts = []
     # All four buckets, not the first three. Dropping "unowned" here is how a
     # legacy day page ends up reading "Nothing landed on you" with a dozen of
@@ -724,7 +738,7 @@ def render_day(day, digests, L, out):
         if got:
             rows = []
             for i in got:
-                href = f'{i["call"]}/{i["call"]}-call.html'
+                href = hrefs.get(i["call"], f'{i["call"]}/{i["call"]}-call.html')
                 rows.append(f'      <li class="{cls}"><a class="ts" href="{e(href)}">{i["tstr"]}</a> '
                             f'{e(i.get("one_liner", "No summary."))} {badge(i)} '
                             f'<span class="from">{e(i["call"])}</span></li>')
@@ -758,7 +772,7 @@ def render_day(day, digests, L, out):
                                            ("theirs", "theirs", "theirs"),
                                            ("questions", "ask", "questions")] if c[k])
         cards.append(
-            f'  <a class="card" href="{e(d["name"])}/{e(d["name"])}-call.html">\n'
+            f'  <a class="card" href="{e(hrefs[d["name"]])}">\n'
             f'    <div class="top"><span class="name">{e(meta.get("title", d["name"]))}</span>'
             f'<span class="when">{d["total"]} marked</span></div>\n'
             f'    <p class="blurb">{e(meta.get("summary", ""))}</p>\n'

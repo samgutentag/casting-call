@@ -18,7 +18,11 @@ Usage:
 
 from __future__ import annotations
 
+import re
 from pathlib import Path
+
+# A day folder: 2026-12-07, or the older 26-08-25.
+DAY_RE = re.compile(r"^(\d{4}|\d{2})-\d{2}-\d{2}$")
 
 # Directories that never hold a call transcript.
 SKIP_DIRS = {"parts", "frames", "review"}
@@ -86,6 +90,32 @@ def find_transcripts(target):
     return sorted(by_call.values())
 
 
+def is_call_folder(txt):
+    """True for <day>/<call>/<call>/<call>.txt, the call-folder layout (2026-12-07 on)."""
+    txt = Path(txt)
+    rec, call = txt.parent, txt.parent.parent
+    return (rec.name == txt.stem and call.name == txt.stem
+            and bool(DAY_RE.match(call.parent.name)))
+
+
+def page_path(txt):
+    """Where a transcript's notes page goes.
+
+    Call-folder layout: beside the call folder, <day>/<call>.html. Everything
+    older: <name>-call.html next to the transcript.
+    """
+    txt = Path(txt)
+    if is_call_folder(txt):
+        call = txt.parent.parent
+        return call.parent / f"{call.name}.html"
+    return txt.with_name(f"{txt.stem}-call.html")
+
+
+def is_processed(txt):
+    """A call is processed once its notes page exists."""
+    return page_path(txt).exists()
+
+
 def group_by_day(paths, target):
     """Group transcripts into (day_name, [paths]) pairs, in day order.
 
@@ -109,6 +139,14 @@ def group_by_day(paths, target):
 
     days = {}
     for p, rel in rels:
-        day = rel.parts[0] if parent_of_days else target.name
+        # A dated folder in the path is the day, whatever the depth: the call-
+        # folder layout puts a transcript three levels under its day.
+        dated = [part for part in rel.parts[:-1] if DAY_RE.match(part)]
+        if dated:
+            day = dated[0]
+        elif DAY_RE.match(target.name):
+            day = target.name
+        else:
+            day = rel.parts[0] if parent_of_days else target.name
         days.setdefault(day, []).append(p)
     return [(d, days[d]) for d in sorted(days)]

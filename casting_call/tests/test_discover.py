@@ -1,4 +1,5 @@
-from casting_call.discover import find_transcripts, group_by_day
+from casting_call.discover import (find_transcripts, group_by_day,
+                                   is_processed, page_path)
 
 
 def _mk(tmp_path, *rels):
@@ -89,3 +90,31 @@ def test_day_grouping_of_a_single_day_target(tmp_path):
     days = group_by_day(find_transcripts(day_dir), day_dir)
     assert [d for d, _ in days] == ["26-08-25"]
     assert len(days[0][1]) == 2
+
+
+def test_call_folder_layout_groups_under_its_day(tmp_path):
+    root = _mk(tmp_path,
+               "2026-w49/2026-12-04/event-triage/event-triage/event-triage.txt",
+               "2026-w49/2026-12-04/email-lifecycle/email-lifecycle/email-lifecycle.txt")
+    day_dir = root / "2026-w49" / "2026-12-04"
+    assert [d for d, _ in group_by_day(find_transcripts(day_dir), day_dir)] == ["2026-12-04"]
+    week = root / "2026-w49"
+    days = group_by_day(find_transcripts(week), week)
+    assert [d for d, _ in days] == ["2026-12-04"] and len(days[0][1]) == 2
+
+
+def test_call_folder_page_sits_beside_the_folder(tmp_path):
+    root = _mk(tmp_path, "2026-12-04/event-triage/event-triage/event-triage.txt")
+    txt = root / "2026-12-04/event-triage/event-triage/event-triage.txt"
+    assert page_path(txt) == root / "2026-12-04/event-triage.html"
+    assert not is_processed(txt)
+    (root / "2026-12-04/event-triage.html").write_text("x")
+    assert is_processed(txt)
+
+
+def test_older_layouts_keep_the_call_page_beside_the_transcript(tmp_path):
+    root = _mk(tmp_path, "2026-10-20/2026-10-20-ojus/2026-10-20-ojus.txt",
+               "2026-07-20/transcripts/26-07-20-corey.txt")
+    assert page_path(root / "2026-10-20/2026-10-20-ojus/2026-10-20-ojus.txt") == \
+        root / "2026-10-20/2026-10-20-ojus/2026-10-20-ojus-call.html"
+    assert page_path(root / "2026-07-20/transcripts/26-07-20-corey.txt").name == "26-07-20-corey-call.html"

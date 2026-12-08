@@ -123,6 +123,11 @@ if [ "$DRY_RUN" != 1 ]; then
             echo "  ✗ could not create a staging directory; skipping"; continue; }
         ln -s "$mkv" "$stage/$(basename "$mkv")"   # keep the OBS name: card pairing reads its timestamp
         [ -f "$dir/speakers.json" ] && ln -s "$dir/speakers.json" "$stage/speakers.json"
+        # The P4next take next to the recording, so the staged run still fills
+        # OBS dropouts from the card (card.py looks beside the output folder).
+        for take in "$dir/$name.card" "$dir"/[0-9][0-9][0-9][0-9][0-9][0-9]_[0-9][0-9][0-9][0-9][0-9][0-9]; do
+            [ -d "$take" ] && ln -s "$take" "$stage/$(basename "$take")"
+        done
         if bash "$RIPA" "$stage" < /dev/null && [ -d "$stage/$name" ]; then
             mkdir -p "$dir/$name" && cp -R "$stage/$name/." "$dir/$name/" \
                 || echo "  ✗ could not copy ripa output back to $dir/$name"

@@ -2,10 +2,12 @@
 
 Turn call recordings into transcripts that know who said what, and how they said it.
 
-I record my calls with OBS into a single `.mkv`: a master mix on Track 1, my mic on
-Track 2, system audio (everything that isn't my mic or a marker: Chrome/Meet, Slack,
-Zoom, Roam) on Track 3, and in-call markers on Track 4, plus the Meet window on screen. Recordings from before 2026-10-08 have
-three tracks (mic, far side, markers) and no master; `ripa` and `ripv` handle both.
+I record my calls two ways at once. OBS writes a single `.mkv`: a master mix on Track 1,
+my mic on Track 2, system audio (everything that isn't my mic or a marker: Chrome/Meet,
+Slack, Zoom, Roam) on Track 3, and in-call markers on Track 4, plus the Meet window on
+screen. The Zoom PodTrak P4next records the same channels to its microSD card as a
+backup. Recordings from before 2026-10-08 have three tracks (mic, far side, markers)
+and no master; `ripa` and `ripv` handle both.
 This repo is everything that happens after the call ends. It started as "split the
 tracks and run Whisper" and has grown into three capabilities that cover each way a
 recording can be useful (or broken).
@@ -14,6 +16,72 @@ recording can be useful (or broken).
 browser. Setting the rig up on a new machine is the [setup guide](docs/setup-guide.html).
 The user guide is written to be read with zero prior knowledge, covers every command and
 constant, and has animated diagrams of the three core mechanisms.
+
+## One folder per call
+
+Since 2026-12-07 every call gets its own folder, inside a day folder, inside an ISO
+week folder. Drop the OBS `.mkv` and the P4next take folder (unrenamed is fine) into it,
+name the folder after the meeting, and run `ripa` on it:
+
+```
+call_logs/2026-w49/2026-12-04/
+  event-triage/                          <- you make this; name it after the meeting
+    2026-12-04 11-03-03.mkv              <- OBS, as recorded
+    261204_110245/                       <- P4next take, as pulled by ripcard (optional)
+    event-triage/                        <- ripa writes this, named after the folder
+      event-triage.txt  event-triage.mp3  markers/  markers.json  align.json  parts/
+      event-triage.mp4                   <- ripv (or ripo overnight)
+  event-triage.html                      <- the notes page (/process-transcript)
+  event-triage-summary.json
+```
+
+Outputs are named after the call folder, not the OBS timestamp, and the notes page
+sits beside the folder so the day folder reads as a list of meetings. The rule lives
+in `bin/layout.sh` (for `ripa`, `ripv` and `ripo`) and
+`casting_call.discover.page_path` (for the skill). A day folder of loose `.mkv` files,
+an older dated call folder like `2026-10-20-ojus-interview/`, or a call folder that ends
+up with two recordings (OBS restarted) keeps the old naming: `<stem>/<stem>.txt` and
+`<stem>-call.html` next to the transcript.
+
+The whole loop:
+
+1. Record with OBS and the P4next running. Press pad A once right after starting both,
+   so the card can be lined up with the video.
+2. After the call: `ripcard` to pull the card take, then make the call folder and move
+   the `.mkv` and the take folder into it.
+3. `ripa <call folder>`, or leave it for `ripo` overnight.
+4. `/process-transcript <call folder>` in Claude Code writes the notes page.
+5. `python3 skills/process-transcript/browse.py` rebuilds the top `index.html`, the
+   week pages and any missing day pages, so everything is one click from the index.
+
+`ripo` moves each `.mkv` to the Trash once its transcript, mp3 and a full-length mp4
+exist. Text, frames and the mp4 stay.
+
+## Where the audio comes from
+
+Each piece of the transcript has a first choice and a fallback. A missing source drops
+to the next one; nothing has to be set by hand.
+
+| Piece | First choice | If that is missing or drops out | Last resort |
+|---|---|---|---|
+| Your words | OBS Track 2 | P4next `MIC1` fills the gap | none: the line is missing |
+| The far side | OBS Track 3 | P4next `USB` fills the gap | Meet captions on screen, for gaps of a minute or more |
+| Who is talking | Deepgram diarization, named from Meet caption labels | | `[Caller]` |
+| Markers | OBS Track 4 | P4next `SOUND_PAD` rebuilds a silent track | none: the call is summarized without presses |
+| Watch copy soundtrack | P4next stereo mix, once lined up | OBS master mix (Track 1) | |
+
+Two whole-recorder cases:
+
+- **No P4next take** (traveling, card full, forgot to pull it): `ripa` runs on the OBS
+  tracks alone, with the Meet caption backup still on. This is how every recording
+  before 2026-11-14 was made. Nothing about the call is lost unless OBS itself dropped
+  audio, and then only the captions can stand in.
+- **No OBS recording** (crashed, would not open): the card take alone becomes an
+  audio-only call, with screenshots standing in for video. See
+  [Audio-only calls](#audio-only-calls-obs-down).
+
+A card take is only used if it sits in the call folder (or the day folder for the
+older layout). The mounted card and the `ripcard` inbox are never read.
 
 ## The three capabilities
 
@@ -87,6 +155,7 @@ Clip generation and P4next pad setup are in the [setup guide](docs/setup-guide.h
 | `rips` | `extract_speakers.sh` | caption OCR → speaker timeline → relabel transcript |
 | `ripcap` | `stitch_captions.sh` | captions → full transcript (dead-channel fallback) |
 | `ripv` | `convert_video.sh` | re-encode to a smaller H.265 playable copy, audio is the master mix (legacy files: you=L / caller=R) |
+| `ripo` | `overnight_rip.sh` | every `.mkv` under `~/Desktop/call_logs` that needs it: `ripa`, then `ripv`, then the `.mkv` to the Trash once mp3, txt and a full-length mp4 exist. `DRY_RUN=1` reports the plan and changes nothing |
 | `ripcard` | `pull_card.sh` | with the P4next in USB File Transfer: copy new card takes to `~/Desktop/P4next-takes/` (`CARD_INBOX` overrides), skip silent MIC2-4, eject, then tell you to exit File Transfer |
 
 The aliases live in my gutils shell config, not here. Every script works without them:
@@ -107,20 +176,17 @@ modules (a venv with rich, for example).
 
 The P4next writes every channel to its microSD card as a backup of the OBS recording.
 After a call: USB File Transfer on the P4next, `ripcard`, then exit File Transfer as soon
-as it says so (in that mode the Mac hears no computer audio). For a call worth keeping,
-move its take folder from `~/Desktop/P4next-takes/` into the day folder next to the
-`.mkv` and rename it to match:
-
-```
-call_logs/2026-w47/2026-11-17/
-  2026-11-17-corey-sync.mkv
-  2026-11-17-corey-sync.card/      <- was P4next-takes/261117_095958/, files keep their names
-```
+as it says so (in that mode the Mac hears no computer audio). Move the call's take
+folder from `~/Desktop/P4next-takes/` into its call folder, next to the `.mkv`. No
+renaming needed: an unrenamed `yymmdd_hhmmss/` take is paired with the recording that
+starts within 10 minutes of it. (Renaming it to `<name>.card/` still works and skips the
+time match.)
 
 `ripa` reads the take where it sits, lines it up with the video from the pad presses
-(`align.json`), fills any OBS dropout from it, and `ripv` uses its stereo mix as the
-watch-video soundtrack. An unrenamed take folder in the day folder is paired by start
-time instead. Press pad A once right after starting both recorders.
+(`align.json`), fills any OBS dropout from it, writes a health line per track to
+`parts/health.txt`, and `ripv` uses its stereo mix as the watch-video soundtrack. Press
+pad A once right after starting both recorders. `ripo` links the take into its staging
+folder too, so an overnight run gets the same backup.
 
 ## Audio-only calls (OBS down)
 
@@ -149,9 +215,14 @@ P4next runs behind the Mac>` corrects it.
 ## Typical session
 
 ```bash
-# ...record the call with OBS (multi-track: mic, far side, markers)...
-ripa ~/calls/2026-07-06                            # transcribe; names far-side lines from Meet captions
-# only if you want roster-matched names instead:
+# ...record the call with OBS and the P4next, press pad A once...
+ripcard                                            # pull the card take
+mkdir ~/Desktop/call_logs/2026-w49/2026-12-04/event-triage
+# move the .mkv and the take folder in, then:
+ripa ~/Desktop/call_logs/2026-w49/2026-12-04/event-triage
+# in Claude Code: /process-transcript <that folder>, then rebuild the browse pages:
+python3 ~/Developer/casting-call/skills/process-transcript/browse.py
+# only if you want roster-matched names instead of Meet caption names:
 rips recording.mkv --region 120,1850,900,180 \
      --transcript recording/recording.txt          # put real names on the Caller lines
 ```
@@ -199,13 +270,17 @@ ln -sfn ~/Developer/casting-call/skills/process-transcript ~/.claude/skills/proc
 
 ```
 bin/               shell entry points (thin; the logic lives in the package)
+  layout.sh        output naming shared by ripa, ripv and ripo
 casting_call/      the Python package
   sample/locate/read/roster/timeline/transcript/review/coverage   speaker layer
   stitch.py        rolling-caption stitcher + CLI
   markers.py       marker-track phrases folded into the transcript
   digest.py        marker presses grouped into a per-call digest (JSON)
+  discover.py      finds call transcripts and decides where each notes page goes
+  card.py fill.py align.py   P4next take pairing, dropout fill, alignment
   tests/           pytest suite (fast, no fixtures on disk)
-skills/process-transcript/   the /process-transcript skill (SKILL.md, render.py, report templates)
+skills/process-transcript/   the /process-transcript skill (SKILL.md, render.py, report templates,
+                             browse.py for the index, week and day pages)
 docs/user-guide.html   the real documentation; start there
 docs/setup-guide.html  building the OBS + Stream Deck rig on a new machine
 ```

@@ -90,9 +90,9 @@
   <li><strong>Before the call:</strong> P4next on, OBS on the <code>Call P4</code> scene, Meet captions (CC) on. Start OBS recording, press REC on the P4next, then press pad A once. That first press lines the card up with the video later.</li>
   <li><strong>During:</strong> press pad A whenever a moment is worth coming back to. Mute in Meet, not on the P4next.</li>
   <li><strong>After:</strong> stop both recorders. On the P4next, Menu &gt; USB File Transfer, run <code>ripcard</code>, and exit File Transfer as soon as it says so.</li>
-  <li><strong>File it:</strong> for a call worth keeping, move the <code>.mkv</code> and its card take into <code>call_logs/&lt;week&gt;/&lt;date&gt;/</code> and give them one name.</li>
-  <li><strong>Transcribe:</strong> <code>ripa</code> on the day folder.</li>
-  <li><strong>Review:</strong> <code>/process-transcript</code> on the call folder, in Claude Code. The report opens in Chrome.</li>
+  <li><strong>File it:</strong> for a call worth keeping, make a call folder <code>call_logs/&lt;week&gt;/&lt;date&gt;/&lt;call-name&gt;/</code> and drop the <code>.mkv</code> and its card take in it, both as they are. No renaming.</li>
+  <li><strong>Transcribe:</strong> <code>ripa</code> on the call folder, or <code>ripo</code> overnight for everything not done yet.</li>
+  <li><strong>Review:</strong> <code>/process-transcript</code> on the call folder, in Claude Code. The report lands beside the folder as <code>&lt;call-name&gt;.html</code> and opens in Chrome.</li>
 </ol>
 <p>The rig itself (wiring, P4next menu settings, the OBS scene) is in <code>docs/setup-guide.html</code> and on the call rig page in <code>docs/call-rig/</code>.</p>
 
@@ -141,17 +141,23 @@ ln -sfn ~/Developer/casting-call/skills/process-transcript ~/.claude/skills/proc
 </ul>
 
 <h2 id="file">6. File the call</h2>
-<p>This step is manual on purpose: only calls worth keeping go in. Put the recording and its card take loose in the day folder, with one shared name. <code>ripa</code> creates the call's own folder next to them.</p>
-<pre><code>call_logs/2026-w47/2026-11-16/
-  2026-11-16-devrel-weekly.mkv        &lt;- from ~/Desktop, renamed
-  2026-11-16-devrel-weekly.card/      &lt;- from ~/Desktop/P4next-takes/261116_125935/, renamed
-  2026-11-16-devrel-weekly/           &lt;- ripa writes this</code></pre>
-<p>Renaming the take is optional: an unrenamed take folder in the day folder is paired with its recording by start time, and <code>ripa</code> says which one it picked. It refuses a pairing more than 10 minutes apart.</p>
+<p>This step is manual on purpose: only calls worth keeping go in. Since 2026-12-07 every call gets its own folder, named after the calendar event. The recording and the card take go in it untouched, and everything <code>ripa</code> makes is named after the folder.</p>
+<pre><code>call_logs/2026-w50/2026-12-07/
+  design-system.html                  &lt;- /process-transcript writes the notes page here
+  design-system/                      &lt;- the call folder you make
+    2026-12-07 11-31-57.mkv           &lt;- from ~/Desktop, as OBS named it
+    261207_113054/                    &lt;- from ~/Desktop/P4next-takes/, as the card named it
+    design-system/                    &lt;- ripa writes this: design-system.txt, .mp3, .mp4, markers/</code></pre>
+<ul>
+  <li><strong>Pairing:</strong> the take is matched to the recording by start time, and <code>ripa</code> says which one it picked. It refuses a pairing more than 10 minutes apart. A take renamed <code>&lt;call-name&gt;.card/</code> also works.</li>
+  <li><strong>Week folders</strong> use ISO week numbers (<code>2026-w50</code>), day folders are <code>YYYY-MM-DD</code>.</li>
+  <li><strong>Older layouts</strong> still work: a day folder of loose recordings, or a call folder holding two recordings because OBS restarted, keeps each <code>.mkv</code>'s own name for its outputs.</li>
+</ul>
 
 <h2 id="transcribe">7. Transcribe a call <span class="tag">ripa</span></h2>
-<pre><code>ripa ~/Desktop/call_logs/2026-w47/2026-11-16
+<pre><code>ripa ~/Desktop/call_logs/2026-w50/2026-12-07/design-system
 # or, without the alias:
-bash bin/extract_audio_stereo.sh ~/Desktop/call_logs/2026-w47/2026-11-16</code></pre>
+bash bin/extract_audio_stereo.sh ~/Desktop/call_logs/2026-w50/2026-12-07/design-system</code></pre>
 <p>For each recording without a transcript, <code>ripa</code> runs six steps and prints them as <code>[1 of 6]</code> to <code>[6 of 6]</code>:</p>
 <ol>
   <li><strong>Extract tracks</strong> from the <code>.mkv</code>. Reading Meet's caption frames starts at the same time, in the background, cached to <code>parts/caption-frames.json</code>.</li>
@@ -209,6 +215,23 @@ bash bin/extract_audio_stereo.sh ~/Desktop/call_logs/2026-w47/2026-11-16</code><
   <figcaption>What goes into <code>ripa</code> and what comes out. The dashed arrow is the card: used where an OBS track dropped, and lined up to the video by the pad presses.</figcaption>
 </figure>
 
+<h3>Where each piece of audio comes from</h3>
+<p>OBS is always tried first. The card take only fills the stretches where an OBS track went silent, and the captions are the last resort for the far side.</p>
+<table>
+  <thead><tr><th>Piece</th><th>First choice</th><th>If it drops out</th><th>Last resort</th></tr></thead>
+  <tbody>
+    <tr><td>Your words</td><td>OBS Track 2</td><td>Card <code>_MIC1</code></td><td>none, the line is lost</td></tr>
+    <tr><td>Far side</td><td>OBS Track 3</td><td>Card <code>_USB</code></td><td>Meet captions, for gaps of 60 seconds or more</td></tr>
+    <tr><td>Markers</td><td>OBS Track 4</td><td>Card <code>_SOUND_PAD</code> rebuilds a silent track</td><td>none, the call has no presses</td></tr>
+    <tr><td><code>.mp4</code> soundtrack</td><td>Card stereo mix, when lined up</td><td>OBS Track 1</td><td></td></tr>
+  </tbody>
+</table>
+<ul>
+  <li><strong>No card take</strong> (traveling, or the P4next was off): <code>ripa</code> runs on the OBS tracks alone, exactly as it did before the P4next, with the caption backup still on.</li>
+  <li><strong>No OBS recording:</strong> a card take on its own becomes an audio-only call, with your screenshots standing in for video.</li>
+  <li><strong>Never read:</strong> the mounted card and <code>~/Desktop/P4next-takes/</code>. Only a take filed in the call folder is used.</li>
+</ul>
+
 <h3>How far-side names are found</h3>
 <p>Meet labels every caption with the speaker's display name, so turn captions on for every call. <code>ripa</code> reads a frame every 2 seconds, finds the caption panel from Meet's red end-call button (so the window can move), and collects the names. There is no roster: names come from the captions alone.</p>
 <ul>
@@ -222,6 +245,7 @@ bash bin/extract_audio_stereo.sh ~/Desktop/call_logs/2026-w47/2026-11-16</code><
 <div class="warn">Transcription sends each track to Deepgram. Every request carries <code>mip_opt_out=true</code>, which keeps the call audio out of Deepgram's Model Improvement Program, and it cannot be turned off. <code>TRANSCRIBER=whisper ripa ...</code> keeps the whole run on this Mac.</div>
 
 <h3>What it writes</h3>
+<p><code>name</code> is the call folder's name in the call-folder layout, otherwise the <code>.mkv</code>'s own name.</p>
 <pre><code>name/
   name.txt                  the merged transcript
   name.mp3                  the whole call, for the report's audio player
@@ -234,8 +258,11 @@ bash bin/extract_audio_stereo.sh ~/Desktop/call_logs/2026-w47/2026-11-16</code><
 
 <h2 id="report">8. Review the call <span class="tag">/process-transcript</span></h2>
 <p>In Claude Code, from any folder:</p>
-<pre><code>/process-transcript ~/Desktop/call_logs/2026-w47/2026-11-16/2026-11-16-devrel-weekly</code></pre>
-<p>It writes <code>&lt;name&gt;-call.html</code> next to the transcript and opens it in Chrome. Give it a day folder and it also writes a day page; a parent folder adds an index.</p>
+<pre><code>/process-transcript ~/Desktop/call_logs/2026-w50/2026-12-07/design-system</code></pre>
+<p>In the call-folder layout it writes <code>&lt;day&gt;/&lt;call-name&gt;.html</code>, beside the call folder, and opens it in Chrome. Older layouts get <code>&lt;name&gt;-call.html</code> next to the transcript. Give it a day folder and it also writes a day page.</p>
+<p>To browse everything, rebuild the index, week and day pages:</p>
+<pre><code>python3 ~/Developer/casting-call/skills/process-transcript/browse.py --root ~/Desktop/call_logs</code></pre>
+<p>The index leads with what was asked of you in the last three weeks, then one card per week. It never overwrites a page it did not write, and keeps a hand-written index as <code>index.pre-browse.html</code>.</p>
 <p><strong>Always visible, in this order:</strong></p>
 <ol>
   <li>Stat tiles (length, people, asks, owed, marked) and a play bar that stays at the top.</li>
@@ -254,7 +281,7 @@ bash bin/extract_audio_stereo.sh ~/Desktop/call_logs/2026-w47/2026-11-16</code><
     <tr><td><code>ripcard</code></td><td><code>pull_card.sh</code></td><td>Copy new card takes to <code>~/Desktop/P4next-takes/</code>, eject, tell you to exit File Transfer.</td></tr>
     <tr><td><code>ripa [dir]</code></td><td><code>extract_audio_stereo.sh</code></td><td>Transcribe every new recording in a folder, name the far side, fill dropouts, save marker frames.</td></tr>
     <tr><td><code>ripv [dir]</code></td><td><code>convert_video.sh</code></td><td>Optional small <code>.mp4</code> to watch later; its soundtrack is the card's mix when a take is lined up.</td></tr>
-    <tr><td><code>ripo</code></td><td><code>overnight_rip.sh</code></td><td><code>ripa</code> and <code>ripv</code> on anything not done, then moves finished <code>.mkv</code> files to the Trash. Run by hand only; nothing schedules it.</td></tr>
+    <tr><td><code>ripo</code></td><td><code>overnight_rip.sh</code></td><td><code>ripa</code> (with the call's card take) and <code>ripv</code> on anything not done, then moves each <code>.mkv</code> to the Trash once its mp3, transcript and a full-length mp4 exist. Run by hand only; nothing schedules it.</td></tr>
     <tr><td><code>ripcap rec --region ...</code></td><td><code>stitch_captions.sh</code></td><td>Rebuild a whole far side from captions when its audio is unusable.</td></tr>
     <tr><td><code>rips rec --region ...</code></td><td><code>extract_speakers.sh</code></td><td>Older roster-based naming. <code>ripa</code> now names speakers without a roster.</td></tr>
   </tbody>
@@ -295,6 +322,6 @@ bash bin/extract_audio_stereo.sh ~/Desktop/call_logs/2026-w47/2026-11-16</code><
 </dl>
 
 <hr class="soft">
-<p class="updated">Updated 2026-11-16. Companion to <code>docs/setup-guide.html</code> (building the rig) and <code>docs/pipeline-flow.html</code> (how the pieces connect). If the tool behaves differently from this guide, the code is the source of truth.</p>
+<p class="updated">Updated 2026-12-08. Companion to <code>docs/setup-guide.html</code> (building the rig) and <code>docs/pipeline-flow.html</code> (how the pieces connect). If the tool behaves differently from this guide, the code is the source of truth.</p>
 </body>
 </html>

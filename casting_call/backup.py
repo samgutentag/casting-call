@@ -311,6 +311,40 @@ def ocr_frames(video, start, end, fps=FPS, jobs=8):
     return frames
 
 
+PROBE_FRAMES = 40         # spread over the call: one every ~90 s on an hour
+PROBE_MIN_HITS = 3        # Roam's red leave button can pass for Meet's in a frame
+                          # or two (2026-12-14); a Meet call shows it in most frames
+
+
+def _has_meet(video, t, tmp):
+    """True if Meet's end-call button is on screen at t seconds."""
+    path = os.path.join(tmp, f'probe_{t:010.3f}.jpg')
+    subprocess.run(['ffmpeg', '-loglevel', 'error', '-ss', f'{t:.3f}', '-i', str(video),
+                    '-frames:v', '1', '-q:v', '3', path, '-y'], check=True)
+    if not os.path.exists(path):          # a seek past the last frame writes nothing
+        return False
+    with Image.open(path) as img:
+        return find_hangup(img) is not None
+
+
+def meet_probe(video, duration, n=PROBE_FRAMES, jobs=8, has_meet=None):
+    """[(t, [], found)] for n frames spread evenly over the call, checking only
+    for Meet's end-call button (no OCR). A Meet call shows the button in most
+    of them; fewer than PROBE_MIN_HITS (see meet_on_screen) means the full
+    caption read can be skipped."""
+    times = [duration * (i + 0.5) / n for i in range(n)]
+    with tempfile.TemporaryDirectory(prefix='meet-probe-') as tmp:
+        check = has_meet or (lambda t: _has_meet(video, t, tmp))
+        with ThreadPoolExecutor(max_workers=jobs) as pool:
+            found = list(pool.map(check, times))
+    return [(t, [], f) for t, f in zip(times, found)]
+
+
+def meet_on_screen(probe, min_hits=PROBE_MIN_HITS):
+    """True if enough probe frames found Meet to be worth a full caption read."""
+    return sum(found for _, _, found in probe) >= min_hits
+
+
 def read_window(video, start, end, roster, fps=FPS, jobs=8):
     """Timed caption lines for [start, end) of the recording, plus stats."""
     frames = ocr_frames(video, start, end, fps, jobs)

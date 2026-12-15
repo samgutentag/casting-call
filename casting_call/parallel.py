@@ -98,8 +98,21 @@ def cmd_ocr(args):
         return 3
     began = time.monotonic()
     try:
-        from casting_call.backup import ocr_frames
-        frames = ocr_frames(args.video, 0.0, _duration(args.video), args.fps or FPS, args.jobs)
+        from casting_call.backup import meet_on_screen, meet_probe, ocr_frames
+        duration = _duration(args.video)
+        probe = meet_probe(args.video, duration, jobs=args.jobs)
+        if not meet_on_screen(probe):
+            # Not a Meet call (Roam, Zoom, a screen share). The cache is written
+            # with no Meet in any frame, so the names step keeps [Caller] at once
+            # instead of reading the video itself.
+            hits = sum(found for _, _, found in probe)
+            tmp = Path(args.frames).with_suffix(".partial")
+            save_frames(tmp, [(t, [], False) for t, _, _ in probe])
+            tmp.replace(args.frames)
+            print(f"caption frames: Meet on screen in {hits}/{len(probe)} sampled frames, "
+                  f"full read skipped, {time.monotonic() - began:.0f}s")
+            return 0
+        frames = ocr_frames(args.video, 0.0, duration, args.fps or FPS, args.jobs)
     except (ImportError, OSError, ValueError, subprocess.CalledProcessError) as err:
         print(f"caption reading failed: {err}")
         return 3

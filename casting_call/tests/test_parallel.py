@@ -88,3 +88,34 @@ def test_progress_bar_falls_back_to_the_plain_bar(monkeypatch):
     made = []
     bar = ui.progress_bar(100, lambda total: made.append(total) or "plain")
     assert bar == "plain" and made == [100]
+
+
+def _ocr_args(tmp_path):
+    return types.SimpleNamespace(video="v.mkv", frames=str(tmp_path / "f.json"), fps=None, jobs=2)
+
+
+def test_ocr_skips_the_full_read_when_meet_is_barely_on_screen(tmp_path, monkeypatch, capsys):
+    from casting_call import backup, names
+    monkeypatch.setattr(parallel.shutil, "which", lambda name: "/usr/bin/tesseract")
+    monkeypatch.setattr(names, "_duration", lambda video: 3600.0)
+    monkeypatch.setattr(backup, "meet_probe",
+                        lambda video, duration, jobs=8: [(45.0, [], True)] + [(t, [], False) for t in (135.0, 225.0)])
+
+    def no_full_read(*a, **k):
+        raise AssertionError("full read ran on a call without Meet")
+    monkeypatch.setattr(backup, "ocr_frames", no_full_read)
+    assert parallel.cmd_ocr(_ocr_args(tmp_path)) == 0
+    assert len(names.load_frames(tmp_path / "f.json")) == 3
+    assert "full read skipped" in capsys.readouterr().out
+
+
+def test_ocr_reads_every_frame_when_the_probe_finds_meet(tmp_path, monkeypatch):
+    from casting_call import backup, names
+    monkeypatch.setattr(parallel.shutil, "which", lambda name: "/usr/bin/tesseract")
+    monkeypatch.setattr(names, "_duration", lambda video: 3600.0)
+    monkeypatch.setattr(backup, "meet_probe",
+                        lambda video, duration, jobs=8: [(t, [], True) for t in (45.0, 135.0, 225.0)])
+    monkeypatch.setattr(backup, "ocr_frames",
+                        lambda video, start, end, fps, jobs: [(0.0, [], True), (2.0, [], True)])
+    assert parallel.cmd_ocr(_ocr_args(tmp_path)) == 0
+    assert len(names.load_frames(tmp_path / "f.json")) == 2

@@ -54,6 +54,9 @@ The whole loop:
 5. `python3 skills/process-transcript/browse.py` rebuilds the top `index.html`, the
    week pages and any missing day pages, so everything is one click from the index.
 
+How the pieces connect, and how long each step takes as a waterfall chart:
+[docs/pipeline.html](docs/pipeline.html).
+
 `ripo` moves each `.mkv` to the Trash once its transcript, mp3 and a full-length mp4
 exist. Text, frames and the mp4 stay.
 
@@ -161,9 +164,11 @@ Clip generation and P4next pad setup are in the [setup guide](docs/setup-guide.h
 The aliases live in my gutils shell config, not here. Every script works without them:
 `bash bin/<script>.sh ...` from the repo root.
 
-`ripa` sends both tracks to Deepgram at once and reads Meet caption frames in the
-background from the start, so an hour of call takes about as long as the slowest
-single step instead of all of them added up. It ends with a table of step times and
+`ripa` runs its slow steps side by side: the three loudness-normalized tracks are
+extracted by three ffmpeg processes at once, both tracks go to Deepgram at once, and
+Meet caption frames are read in the background from the start. The caption read first
+checks 40 frames spread over the call for Meet and skips the full read when Meet was
+never on screen (a Roam or Zoom call). It ends with a table of step times and
 the `/process-transcript` command to run next.
 
 Styling is optional. With [gum](https://github.com/charmbracelet/gum) on the PATH and
@@ -176,7 +181,11 @@ modules (a venv with rich, for example).
 
 The P4next writes every channel to its microSD card as a backup of the OBS recording.
 After a call: USB File Transfer on the P4next, `ripcard`, then exit File Transfer as soon
-as it says so (in that mode the Mac hears no computer audio). Move the call's take
+as it says so (in that mode the Mac hears no computer audio). File Transfer copies at
+about 5 MB/s, so an hour-long take (about 3.7 GB) takes around 12 minutes; a USB-C microSD
+card reader is much faster, and `ripcard` reads the card the same way there
+(`CARD_VOLUME=/Volumes/<name>` if it mounts under another name). `ripcard` skips every take
+listed in `~/Desktop/P4next-takes/.pulled`; a take missing from that list is copied again. Move the call's take
 folder from `~/Desktop/P4next-takes/` into its call folder, next to the `.mkv`. No
 renaming needed: an unrenamed `yymmdd_hhmmss/` take is paired with the recording that
 starts within 10 minutes of it. (Renaming it to `<name>.card/` still works and skips the
@@ -282,7 +291,9 @@ casting_call/      the Python package
 skills/process-transcript/   the /process-transcript skill (SKILL.md, render.py, report templates,
                              browse.py for the index, week and day pages)
 docs/user-guide.html   the real documentation; start there
-docs/setup-guide.html  building the OBS + Stream Deck rig on a new machine
+docs/setup-guide.html  building the OBS + P4next rig on a new machine, wiring included
+docs/pipeline.html     how the pieces connect, and where the time goes
+docs/superpowers/      dated design specs and plans (historical record)
 ```
 
 Transcription uploads each track to Deepgram, every request with `mip_opt_out=true` so

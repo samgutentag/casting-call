@@ -129,6 +129,58 @@
   .tag.cli { background: var(--code-bg); color: var(--muted2); border: 1px solid var(--rule); }
   .tag.gui { background: var(--watch-bg); color: var(--watch-border); border: 1px solid var(--watch-border); }
   ol li { margin: 0.35rem 0; }
+
+  /* ===== Rig diagrams (folded in from the old call-rig page) =====
+     Okabe-Ito colors, and every line type also differs by dash pattern and label. */
+  .sheet, .filters {
+    --ink: var(--text); --dmuted: var(--muted); --drule: var(--rule);
+    --box: var(--bg); --paper: var(--setup-bg);
+    --xlr: #D55E00; --usb: #0072B2; --phones: #CC79A7; --sd: #009E73; --pad: #E69F00;
+  }
+  .sheet {
+    width: min(62rem, calc(100vw - 2rem)); position: relative; left: 50%; transform: translateX(-50%);
+    background: var(--paper); border: 1px solid var(--setup-border); border-radius: 6px;
+    overflow-x: auto; margin: 1rem 0; page-break-inside: avoid;
+  }
+  html[data-theme="dark"] .sheet, html[data-theme="dark"] .filters { --usb: #56B4E9; }
+  .sheet svg { display: block; min-width: 760px; width: 100%; height: auto; }
+  .sheet svg text { font-family: 'SF Mono', ui-monospace, Menlo, monospace; fill: var(--ink); }
+  .sheet svg .t-title { font-family: system-ui, -apple-system, 'Segoe UI', sans-serif; font-weight: 700; font-size: 18px; }
+  .sheet svg .t-small { font-size: 11.5px; fill: var(--dmuted); }
+  .sheet svg .t-port { font-size: 11px; }
+  .sheet svg .box { fill: var(--box); stroke: var(--ink); stroke-width: 1.5; }
+  .sheet svg .inner { fill: none; stroke: var(--drule); stroke-width: 1; }
+  .sheet svg .port { fill: var(--paper); stroke: var(--ink); stroke-width: 1.2; }
+  .legend { display: flex; flex-wrap: wrap; gap: 8px 20px; padding: 10px 16px; border-top: 1px solid var(--drule);
+            font-family: system-ui, sans-serif; font-size: 0.8rem; color: var(--dmuted); min-width: 760px; }
+  .legend span { display: inline-flex; align-items: center; gap: 8px; }
+  .legend svg { min-width: 0; width: 34px; height: 10px; display: inline-block; }
+  .filters { display: flex; flex-wrap: wrap; gap: 8px; margin: 0.6rem 0; }
+  .filters button { font: 500 0.85rem system-ui, sans-serif; color: var(--text); background: var(--btn-bg);
+                    border: 1px solid var(--btn-border); border-radius: 4px; padding: 5px 11px; cursor: pointer;
+                    display: inline-flex; align-items: center; gap: 8px; }
+  .filters button i { width: 10px; height: 10px; border-radius: 2px; display: inline-block; }
+  .filters button[aria-pressed="true"] { border-color: var(--text); box-shadow: inset 0 -2px 0 var(--text); }
+  .flowsvg .frame { fill: none; stroke: var(--drule); stroke-width: 1.5; stroke-dasharray: 3 4; }
+  .flowsvg .node { fill: var(--box); stroke: var(--ink); stroke-width: 1.2; }
+  .flowsvg .node.strong { stroke-width: 2; }
+  .flow { fill: none; stroke-width: 3; animation: flowrun 1.1s linear infinite; transition: opacity .25s ease; }
+  .c-mic { stroke: var(--xlr); stroke-dasharray: 9 9; }
+  .c-comp { stroke: var(--usb); stroke-dasharray: 15 3; }
+  .c-mark { stroke: var(--pad); stroke-dasharray: 3 6; stroke-linecap: round; }
+  .c-mix { stroke: var(--phones); stroke-dasharray: 2 4 8 4; }
+  .c-card { stroke: var(--sd); stroke-dasharray: 1 5; stroke-linecap: round; stroke-width: 2.5; }
+  @keyframes flowrun { to { stroke-dashoffset: -18; } }
+  .flowsvg[data-focus="mic"] .flow:not(.p-mic),
+  .flowsvg[data-focus="comp"] .flow:not(.p-comp),
+  .flowsvg[data-focus="mark"] .flow:not(.p-mark) { opacity: .1; animation-play-state: paused; }
+  @media (prefers-reduced-motion: reduce) { .flow { animation: none; } }
+  @media print {
+    .sheet { width: 100%; left: 0; transform: none; background: none; }
+    .sheet svg, .legend { min-width: 0; }
+    .flow { animation: none; }
+    .filters { display: none; }
+  }
 </style>
 </head>
 <body>
@@ -140,36 +192,153 @@
 
 <p>Everything it takes to go from a fresh Mac to a working call-recording rig: install the tools,
 wire the Zoom PodTrak P4next, record a screen call as four audio tracks (a master mix, you, the far
-side, and a marker track) with the P4next's card as a backup, and turn it into a named transcript
-and a review page with your flagged moments dropped in at the right spot. Follow it top to bottom
-the first time. Day-to-day use is in <code>docs/user-guide.html</code>.</p>
+side, and a marker track) with the P4next's microSD card as a backup, and turn it into a named
+transcript and a notes page with your flagged moments dropped in at the right spot. Follow it top
+to bottom the first time. Day-to-day use is in <a href="user-guide.html"><code>docs/user-guide.html</code></a>,
+and the picture of how the pieces connect is in <a href="pipeline.html"><code>docs/pipeline.html</code></a>.</p>
 
 <p>Sections are tagged <span class="tag cli">terminal</span> when they are copy-paste commands
 (safe to hand to an agent) or <span class="tag gui">in the app</span> when they are clicks in OBS
-or on the P4next that only a human can do. The flow the whole thing produces is in
-<code>docs/pipeline-flow.html</code> if you want the picture first.</p>
+or on the P4next that only a human can do. Settings in the <span class="tag gui">in the app</span>
+parts live in OBS and on the P4next, not in this repo, so nothing checks them for you.</p>
 
 <h2>What you end up with</h2>
 
 <p>The P4next is the Mac's audio interface. Your mic plugs into it, Meet uses it as mic and
-speaker, and it feeds OBS every channel separately over USB. OBS records your screen plus four
-audio tracks into one <code>.mkv</code>: Track 1 is the master mix, Track 2 is your mic, Track 3 is
-computer audio (Meet, Slack, Zoom, everything the Mac plays), and Track 4 is silent except where you
-pressed pad A, which plays a short clip that says "marker". At the same time the P4next writes every
-channel to its own microSD card with no Mac software in the path.</p>
+speaker, and one USB-C cable carries computer audio into it and every P4next channel back out
+separately. OBS records your screen plus four audio tracks into one <code>.mkv</code>: Track 1 is
+the master mix, Track 2 is your mic, Track 3 is computer audio (Meet, Slack, Zoom, everything the
+Mac plays), and Track 4 is silent except where you pressed pad A, which plays a short clip that
+says "marker". At the same time the P4next writes every channel to its own microSD card with no
+Mac software in the path. OBS is the recording; the card is the backup that fills any gap OBS
+leaves.</p>
+
+<div class="sheet">
+  <svg viewBox="0 0 1000 640" role="img" aria-labelledby="dgTitle dgDesc">
+    <title id="dgTitle">Wiring diagram for the call recording rig with a Zoom PodTrak P4next</title>
+    <desc id="dgDesc">An XLR PodMic plugs into P4next input 1 and wired headphones into its headphone jack. One USB-C cable carries computer audio from the Mac into the P4next and sends every P4next channel back separately: Meet takes channel 1 as your mic, and OBS records mic, computer audio and sound pads on their own tracks. The P4next also writes the stereo mix, mic, computer and sound pad files to microSD as the backup.</desc>
+    <defs>
+      <marker id="aXlr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(--xlr)"/></marker>
+      <marker id="aUsb" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(--usb)"/></marker>
+      <marker id="aPh" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(--phones)"/></marker>
+      <marker id="aSd" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(--sd)"/></marker>
+      <marker id="aPad" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(--pad)"/></marker>
+    </defs>
+
+    <rect class="box" x="24" y="70" width="180" height="90" rx="6"/>
+    <text class="t-title" x="40" y="100">RØDE PodMic</text>
+    <text class="t-small" x="40" y="122">XLR, dynamic</text>
+    <text class="t-small" x="40" y="140">48V phantom off</text>
+    <rect class="port" x="188" y="104" width="16" height="20" rx="2"/>
+
+    <rect class="box" x="24" y="300" width="180" height="80" rx="6"/>
+    <text class="t-title" x="40" y="330">Headphones</text>
+    <text class="t-small" x="40" y="352">wired, not Bluetooth</text>
+    <rect class="port" x="188" y="330" width="16" height="20" rx="2"/>
+
+    <rect class="box" x="300" y="50" width="320" height="380" rx="8"/>
+    <text class="t-title" x="318" y="80">Zoom PodTrak P4next</text>
+    <text class="t-small" x="318" y="100">Rec + USB: Multi Track · Mix Minus On</text>
+
+    <rect class="port" x="300" y="104" width="62" height="20" rx="2"/>
+    <text class="t-port" x="306" y="118">IN 1</text>
+    <rect class="port" x="300" y="330" width="62" height="20" rx="2"/>
+    <text class="t-port" x="306" y="344">PHONES</text>
+    <rect class="port" x="558" y="170" width="62" height="20" rx="2"/>
+    <text class="t-port" x="564" y="184">USB-C</text>
+
+    <rect class="inner" x="378" y="118" width="164" height="190" rx="4"/>
+    <text class="t-small" x="390" y="138">CHANNELS</text>
+    <text class="t-port" x="390" y="164">IN 1 · mic</text>
+    <text class="t-port" x="390" y="188">USB · computer</text>
+    <text class="t-port" x="390" y="212">Pads · marker</text>
+    <line x1="390" y1="226" x2="530" y2="226" stroke="var(--drule)"/>
+    <text class="t-port" x="390" y="248">MASTER · stereo</text>
+    <text class="t-small" x="390" y="268">mic + computer</text>
+    <text class="t-small" x="390" y="286">+ marker</text>
+
+    <path d="M406 338 L406 314" fill="none" stroke="var(--pad)" stroke-width="2" marker-end="url(#aPad)"/>
+    <rect x="380" y="340" width="52" height="52" rx="7" fill="var(--pad)" fill-opacity=".22" stroke="var(--pad)" stroke-width="2"/>
+    <text class="t-port" x="406" y="362" text-anchor="middle">PAD</text>
+    <text class="t-title" x="406" y="384" text-anchor="middle" style="font-size:17px">A</text>
+    <text class="t-small" x="444" y="356">tap = the word "marker"</text>
+    <text class="t-small" x="444" y="372">OBS track 4 + pads file</text>
+    <text class="t-small" x="444" y="396">PLAY key = silent mark</text>
+
+    <rect class="port" x="500" y="430" width="70" height="14" rx="2"/>
+    <text class="t-port" x="545" y="459">microSD</text>
+
+    <rect class="box" x="720" y="40" width="256" height="420" rx="8"/>
+    <text class="t-title" x="736" y="70">MacBook</text>
+    <rect class="port" x="720" y="170" width="16" height="20" rx="2"/>
+
+    <rect class="inner" x="744" y="86" width="218" height="90" rx="4"/>
+    <text class="t-port" x="756" y="106">Meet · Slack · Zoom</text>
+    <text class="t-small" x="756" y="126">speaker → ZOOM P4next</text>
+    <text class="t-small" x="756" y="144">mic ← ZOOM P4next</text>
+    <text class="t-small" x="756" y="162">(Meet mic = channel 1)</text>
+
+    <rect class="inner" x="744" y="190" width="218" height="104" rx="4"/>
+    <text class="t-port" x="756" y="210">OBS · scene Call P4</text>
+    <text class="t-small" x="756" y="230">T1 mix: built in OBS</text>
+    <text class="t-small" x="756" y="248">T2 mic: ch 1</text>
+    <text class="t-small" x="756" y="266">T3 computer: ch 7-8</text>
+    <text class="t-small" x="756" y="284">T4 marker: ch 9-10</text>
+
+    <rect class="inner" x="744" y="308" width="218" height="134" rx="4"/>
+    <text class="t-port" x="756" y="328">After the call</text>
+    <text class="t-small" x="756" y="348">1. ripcard copies the take</text>
+    <text class="t-small" x="756" y="366">2. file .mkv + take in a</text>
+    <text class="t-small" x="756" y="384">   call folder</text>
+    <text class="t-small" x="756" y="402">3. ripa: transcript, markers,</text>
+    <text class="t-small" x="756" y="420">   card fills any OBS gap</text>
+
+    <path d="M204 114 L300 114" fill="none" stroke="var(--xlr)" stroke-width="3.5" marker-end="url(#aXlr)"/>
+    <text class="t-small" x="222" y="104">XLR</text>
+
+    <path d="M300 340 L204 340" fill="none" stroke="var(--phones)" stroke-width="3.5" stroke-dasharray="8 5" marker-end="url(#aPh)"/>
+    <text class="t-small" x="216" y="330">3.5 mm</text>
+
+    <path d="M620 180 L720 180" fill="none" stroke="var(--usb)" stroke-width="3.5"/>
+    <path d="M718 166 L622 166" fill="none" stroke="var(--usb)" stroke-width="1.5" marker-end="url(#aUsb)"/>
+    <path d="M622 194 L718 194" fill="none" stroke="var(--usb)" stroke-width="1.5" marker-end="url(#aUsb)"/>
+    <text class="t-small" x="630" y="156">Mac audio</text>
+    <text class="t-small" x="630" y="212">all channels</text>
+    <text class="t-port" x="638" y="236">USB-C</text>
+    <text class="t-small" x="630" y="256">+ power</text>
+
+    <path d="M535 444 L535 498" fill="none" stroke="var(--sd)" stroke-width="3.5" stroke-dasharray="2 5" stroke-linecap="round" marker-end="url(#aSd)"/>
+
+    <rect class="box" x="300" y="502" width="676" height="116" rx="6" style="stroke:var(--sd);stroke-width:2"/>
+    <text class="t-title" x="318" y="530">microSD · the backup · 48 kHz / 24-bit WAV</text>
+    <text class="t-port" x="318" y="558">T1 &lt;take&gt;.wav (mix)</text>
+    <text class="t-port" x="500" y="558">T2 _MIC1.wav</text>
+    <text class="t-port" x="650" y="558">T3 _USB.wav</text>
+    <text class="t-port" x="800" y="558">T4 _SOUND_PAD.wav</text>
+    <text class="t-small" x="318" y="586">take = yymmdd_hhmmss; mix at the card root, the rest in P4next_Multitrack/&lt;take&gt;/</text>
+    <text class="t-small" x="318" y="604">PLAY-key marks are stored in every file as WAV cue points</text>
+  </svg>
+  <div class="legend">
+    <span><svg viewBox="0 0 34 10" aria-hidden="true"><line x1="0" y1="5" x2="34" y2="5" stroke="var(--xlr)" stroke-width="3.5"/></svg>XLR mic cable (solid)</span>
+    <span><svg viewBox="0 0 34 10" aria-hidden="true"><line x1="0" y1="2" x2="34" y2="2" stroke="var(--usb)" stroke-width="1.5"/><line x1="0" y1="8" x2="34" y2="8" stroke="var(--usb)" stroke-width="1.5"/></svg>USB-C, audio both ways (double arrows)</span>
+    <span><svg viewBox="0 0 34 10" aria-hidden="true"><line x1="0" y1="5" x2="34" y2="5" stroke="var(--phones)" stroke-width="3.5" stroke-dasharray="8 5"/></svg>headphones (dashed)</span>
+    <span><svg viewBox="0 0 34 10" aria-hidden="true"><line x1="2" y1="5" x2="34" y2="5" stroke="var(--sd)" stroke-width="3.5" stroke-dasharray="2 5" stroke-linecap="round"/></svg>written to card (dotted)</span>
+    <span><svg viewBox="0 0 34 10" aria-hidden="true"><rect x="10" y="0" width="12" height="10" rx="2" fill="var(--pad)" fill-opacity=".22" stroke="var(--pad)" stroke-width="1.5"/></svg>marker word (pad A)</span>
+  </div>
+</div>
 
 <p>After the call, <code>ripcard</code> copies the card take off the P4next, you file the calls
-worth keeping, and <code>ripa</code> splits the tracks, transcribes them with Deepgram (whisper on
-this Mac is the fallback), names the far side from Meet's captions, and folds your presses in as
-<code>[MARKER] marker</code> lines with a full-resolution screen grab each. If an OBS track dropped,
-it fills the gap from the card take; with no card take, the Meet captions on screen are the backup.
-Then <code>/process-transcript</code> in Claude Code writes the review page.</p>
+worth keeping into call folders, and <code>ripa</code> splits the tracks, transcribes them with
+Deepgram (whisper on this Mac is the fallback), names the far side from Meet's captions, and folds
+your presses in as <code>[MARKER] marker</code> lines with a full-resolution screen grab each. If an
+OBS track dropped, it fills the gap from the card take; with no card take, the Meet captions on
+screen are the backup. Then <code>/process-transcript</code> in Claude Code writes the notes page.</p>
 
 <h2>Part 1: The command line <span class="tag cli">terminal</span></h2>
 
 <p>This whole part is safe to run start to finish, apart from pasting your own Deepgram key. It
-installs the tools, pulls the repo, and regenerates the marker clip locally (the <code>.wav</code> files are gitignored, so they do not
-come down with the clone).</p>
+installs the tools, pulls the repo, and regenerates the marker clip locally (the <code>.wav</code>
+files are gitignored, so they do not come down with the clone).</p>
 
 <pre><code># Homebrew, if this machine does not have it yet
 /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
@@ -214,11 +383,13 @@ ffmpeg -loglevel error -i /tmp/_m.aiff -ar 48000 -ac 2 -c:a pcm_s24le \
   -af "apad=pad_dur=0.25" obs/marker-clips/MARKER.WAV -y
 rm -f /tmp/_m.aiff
 
-# Short names for the commands you run after every call
+# Short names for the commands you run after every call. Skip this if your
+# gutils shell config already defines them.
 cat >> ~/.zshrc <<'ALIASES'
 alias ripcard="bash ~/Developer/casting-call/bin/pull_card.sh"
 alias ripa="bash ~/Developer/casting-call/bin/extract_audio_stereo.sh"
 alias ripv="bash ~/Developer/casting-call/bin/convert_video.sh"
+alias ripo="bash ~/Developer/casting-call/bin/overnight_rip.sh"
 ALIASES
 
 # Confirm the toolchain is sane
@@ -227,7 +398,8 @@ python3 -m pytest -q</code></pre>
 <p>If the tests pass, the software side is done. Far-side names come from Meet's captions, so
 there is no roster file to fill in. The clip now lives at
 <code>~/Developer/casting-call/obs/marker-clips/MARKER.WAV</code>, which goes onto P4next pad A in
-Part 3.</p>
+Part 3. <code>ripo</code> moves finished recordings to the Trash with the <code>trash</code>
+command and stops if it cannot find one; recent macOS ships it at <code>/usr/bin/trash</code>.</p>
 
 <blockquote>
 If <code>python3</code> offers to install "command line developer tools," let it, then rerun the
@@ -237,8 +409,9 @@ last two commands. The scripts and Whisper only need what you just installed.
 <h2>Part 2: The P4next <span class="tag gui">in the app</span></h2>
 
 <ol>
-<li>Plug the RØDE PodMic into <strong>INPUT 1</strong>, your headphones into the P4next, and the
-P4next into the Mac over USB. Put a microSD card in it and leave it there.</li>
+<li>Plug the RØDE PodMic into <strong>INPUT 1</strong> (48V phantom power off; it is a dynamic
+mic), wired headphones into <strong>PHONES 1</strong>, and the P4next into the Mac with the USB-C
+cable, which also powers it. Put a microSD card in it and leave it there.</li>
 <li>In the P4next <strong>Menu</strong>, set:
   <table>
   <tr><th>Setting</th><th>Value</th></tr>
@@ -246,8 +419,11 @@ P4next into the Mac over USB. Put a microSD card in it and leave it there.</li>
   <tr><td>USB Audio Interface Mode</td><td>Multi Track</td></tr>
   <tr><td>Mix Minus</td><td>On</td></tr>
   <tr><td>Play Key in Rec</td><td>Mark Only</td></tr>
+  <tr><td>Date and time</td><td>match the Mac</td></tr>
   </table>
-</li>
+  The clock matters: when no pad press is found, <code>ripa</code> lines the card up by start
+  time, and it pairs an unrenamed take with its recording the same way.</li>
+<li>Mute inputs 2 to 4 (MUTE 2 to 4 lit) so the empty jacks add no noise. Leave MUTE 1 off.</li>
 <li>On the Mac, set both <strong>System Settings, Sound</strong> input and output to
 <code>ZOOM P4next</code>. In Meet, pick <code>ZOOM P4next</code> as mic and speaker. Meet uses USB
 channel 1, your mic.</li>
@@ -277,8 +453,9 @@ everywhere, card included.
 
 <ol>
 <li>On the P4next, open <strong>Menu, USB File Transfer</strong> so the card mounts on the Mac as
-<code>/Volumes/P4NEXT_SD</code> (the same mode <code>ripcard</code> uses after every call). Copy <code>obs/marker-clips/MARKER.WAV</code> into the card's
-<code>P4next_SoundPad</code> folder, then eject and leave USB File Transfer.</li>
+<code>/Volumes/P4NEXT_SD</code> (the same mode <code>ripcard</code> uses after every call). Copy
+<code>obs/marker-clips/MARKER.WAV</code> into the card's <code>P4next_SoundPad</code> folder, then
+eject and leave USB File Transfer.</li>
 <li><strong>Menu, Sound Pad, A, Sound Assign</strong>: pick <code>MARKER.WAV</code>.
 <strong>Play Mode</strong>: One-Shot.</li>
 </ol>
@@ -286,6 +463,10 @@ everywhere, card included.
 <p>Pad A plays on USB channels 9 and 10, which only OBS Track 4 records (Part 4). Mix Minus keeps it
 out of what Meet hears, so the far side never hears a press. It does land in the card's stereo mix,
 which is what you want when you scrub the watch video later.</p>
+
+<p>The <strong>PLAY</strong> key is a silent second marker. With Play Key in Rec set to Mark Only,
+a press while recording writes a cue point into every card file and plays nothing. When a card take
+sits next to the recording, <code>ripa</code> turns those cue points into markers too.</p>
 
 <h2>Part 4: OBS, recording four tracks <span class="tag gui">in the app</span></h2>
 
@@ -305,8 +486,8 @@ onto every track.</li>
   <ol>
   <li><strong>Display Capture</strong> (or Window Capture) for the screen. This is the video. Leave
   its audio off.</li>
-  <li>Three <strong>Audio Input Capture</strong> sources, each on device <code>ZOOM P4next</code>,
-  with the channels below picked for left and right:
+  <li>Three <strong>Audio Input Capture</strong> sources, each on device <code>ZOOM P4next</code>
+  with downmixing off, and the channels below picked for left and right:
   <table>
   <tr><th>Source name</th><th>Channels (left / right)</th><th>Tracks</th></tr>
   <tr><td><code>P4 Mic</code></td><td>Ch 1 / Ch 1</td><td>1 and 2</td></tr>
@@ -321,18 +502,153 @@ onto every track.</li>
 <strong>Tracks</strong> in the table above and set <strong>Audio Monitoring</strong> to
 <strong>Monitor Off</strong>. You already hear everything live through the P4next's headphone
 out, so OBS monitoring would only add a delayed second copy in your ears. <code>P4 Marker</code>
-must never touch Tracks 1, 2 or 3, or Whisper transcribes the clip as speech.</li>
+must never touch Tracks 1, 2 or 3, or the clip gets transcribed as speech.</li>
+<li>Leave the <code>P4 Mic</code> fader at 0 dB. The mixer meter reads after the fader, so a
+lowered fader makes the level check in Part 5 read low.</li>
 </ol>
+
+<p>The result, track by track, with the card file that backs each one up:</p>
+
+<table>
+<tr><th>OBS track</th><th>Holds</th><th>P4next channel</th><th>Backup on the card</th></tr>
+<tr><td>1 mix</td><td>Mic and computer audio, mixed in OBS</td><td>1 + 7-8</td><td><code>&lt;take&gt;.wav</code> at the card root</td></tr>
+<tr><td>2 mic</td><td>Your mic only</td><td>1</td><td><code>_MIC1.wav</code></td></tr>
+<tr><td>3 computer</td><td>Computer audio only</td><td>7-8</td><td><code>_USB.wav</code></td></tr>
+<tr><td>4 marker</td><td>The marker word only</td><td>9-10</td><td><code>_SOUND_PAD.wav</code></td></tr>
+</table>
+
+<p>Each moving line below is live audio. Pick a source to follow only its path through the P4next,
+onto its OBS track and into the transcript. Each source also has its own dash pattern.</p>
+
+<div class="filters" role="group" aria-label="Follow one audio path">
+  <button type="button" data-f="all" aria-pressed="true">Everything</button>
+  <button type="button" data-f="mic" aria-pressed="false"><i style="background:var(--xlr)"></i>Your voice</button>
+  <button type="button" data-f="comp" aria-pressed="false"><i style="background:var(--usb)"></i>Computer audio</button>
+  <button type="button" data-f="mark" aria-pressed="false"><i style="background:var(--pad)"></i>Marker</button>
+</div>
+<div class="sheet">
+  <svg id="flow" class="flowsvg" data-focus="all" viewBox="0 -28 1000 612" role="img" aria-labelledby="flTitle flDesc">
+    <title id="flTitle">Audio flow through the call rig</title>
+    <desc id="flDesc">Your voice, computer audio and the marker word each enter their own P4next channel. In Multi Track USB mode every channel reaches the Mac separately, so OBS records your mic on track 2, computer audio on track 3 and the marker on track 4, and mixes mic plus computer audio into track 1 itself. Meet uses channel 1 as your mic. The P4next master mix feeds your headphones and the card, which also writes every channel to its own file. After the call ripa turns the OBS tracks into transcript lines, markers and frames, and fills any OBS gap from the card.</desc>
+    <defs>
+      <marker id="fXlr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="var(--xlr)"/></marker>
+      <marker id="fUsb" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="var(--usb)"/></marker>
+      <marker id="fPad" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="var(--pad)"/></marker>
+      <marker id="fMix" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="var(--phones)"/></marker>
+      <marker id="fSd" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="var(--sd)"/></marker>
+    </defs>
+
+    <rect class="frame" x="230" y="20" width="200" height="410" rx="8"/>
+    <text class="t-small" x="244" y="40">ZOOM P4next</text>
+    <rect class="frame" x="490" y="20" width="200" height="410" rx="8"/>
+    <text class="t-small" x="504" y="40">OBS · scene Call P4</text>
+    <rect class="frame" x="750" y="20" width="220" height="410" rx="8"/>
+    <text class="t-small" x="764" y="40">ripa · after the call</text>
+
+    <rect class="node" x="30" y="44" width="170" height="52" rx="6"/>
+    <text class="t-port" x="44" y="66">Your voice</text>
+    <text class="t-small" x="44" y="84">PodMic · XLR</text>
+    <rect class="node" x="30" y="144" width="170" height="68" rx="6"/>
+    <text class="t-port" x="44" y="166">Mac: Meet · Slack · apps</text>
+    <text class="t-small" x="44" y="184">sends: far side + sounds</text>
+    <text class="t-small" x="44" y="202">Meet mic: channel 1</text>
+    <rect class="node" x="30" y="244" width="170" height="52" rx="6"/>
+    <text class="t-port" x="44" y="266">Pad A · "marker"</text>
+    <text class="t-small" x="44" y="284">your marker press</text>
+    <text class="t-small" x="40" y="320">Meet never hears it</text>
+
+    <rect class="node" x="270" y="50" width="140" height="40" rx="5"/><text class="t-port" x="282" y="75">IN 1 · ch 1</text>
+    <rect class="node" x="270" y="150" width="140" height="40" rx="5"/><text class="t-port" x="282" y="175">USB · ch 7-8</text>
+    <rect class="node" x="270" y="250" width="140" height="40" rx="5"/><text class="t-port" x="282" y="275">PADS · ch 9-10</text>
+    <rect class="node strong" x="270" y="340" width="140" height="56" rx="5"/><text class="t-port" x="282" y="362">MASTER mix</text>
+    <text class="t-small" x="282" y="384">phones + card</text>
+
+    <rect class="node" x="510" y="50" width="160" height="40" rx="5"/><text class="t-port" x="522" y="75">Track 2 · mic</text>
+    <rect class="node" x="510" y="150" width="160" height="40" rx="5"/><text class="t-port" x="522" y="175">Track 3 · computer</text>
+    <rect class="node" x="510" y="250" width="160" height="40" rx="5"/><text class="t-port" x="522" y="275">Track 4 · marker</text>
+    <rect class="node strong" x="510" y="348" width="160" height="40" rx="5"/><text class="t-port" x="522" y="373">Track 1 · mix</text>
+    <text class="t-small" x="510" y="410">mic + computer, mixed in OBS</text>
+
+    <rect class="node" x="770" y="50" width="180" height="40" rx="5"/><text class="t-port" x="782" y="75">[You] lines</text>
+    <rect class="node" x="770" y="150" width="180" height="40" rx="5"/><text class="t-port" x="782" y="175">far-side lines, named</text>
+    <rect class="node" x="770" y="250" width="180" height="40" rx="5"/><text class="t-port" x="782" y="275">[MARKER] + frame</text>
+    <rect class="node strong" x="770" y="348" width="180" height="40" rx="5"/><text class="t-port" x="782" y="373">watch video audio</text>
+
+    <rect class="node" x="236" y="466" width="134" height="52" rx="6"/>
+    <text class="t-port" x="248" y="488">Headphones</text>
+    <text class="t-small" x="248" y="506">the mix, live</text>
+    <rect class="node strong" x="490" y="466" width="480" height="64" rx="6" style="stroke:var(--sd)"/>
+    <text class="t-port" x="504" y="486">microSD · the backup · MIC1 · USB · SOUND_PAD · mix</text>
+    <text class="t-small" x="504" y="506">every channel again, written inside the P4next</text>
+    <text class="t-small" x="504" y="522">ripa fills an OBS gap from it, lined up by marker presses</text>
+
+    <path class="flow c-mic p-mic" d="M200 70 L266 70" marker-end="url(#fXlr)"/>
+    <path class="flow c-mic p-mic" d="M410 70 L506 70" marker-end="url(#fXlr)"/>
+    <path class="flow c-mic p-mic" d="M670 70 L766 70" marker-end="url(#fXlr)"/>
+    <path class="flow c-mic p-mic" d="M300 90 L300 118 L150 118 L150 140" marker-end="url(#fXlr)"/>
+    <text class="t-small" x="156" y="112">your mic to Meet</text>
+
+    <path class="flow c-comp p-comp" d="M200 170 L266 170" marker-end="url(#fUsb)"/>
+    <path class="flow c-comp p-comp" d="M410 170 L506 170" marker-end="url(#fUsb)"/>
+    <path class="flow c-comp p-comp" d="M670 170 L766 170" marker-end="url(#fUsb)"/>
+
+    <path class="flow c-mark p-mark" d="M200 270 L266 270" marker-end="url(#fPad)"/>
+    <path class="flow c-mark p-mark" d="M410 270 L506 270" marker-end="url(#fPad)"/>
+    <path class="flow c-mark p-mark" d="M670 270 L766 270" marker-end="url(#fPad)"/>
+
+    <path class="flow c-mix p-mic" d="M710 70 L710 170"/>
+    <path class="flow c-mix p-mic p-comp" d="M710 170 L710 358 L674 358" marker-end="url(#fMix)"/>
+    <circle cx="710" cy="70" r="4.5" fill="var(--xlr)" stroke="var(--paper)" stroke-width="1.5"/>
+    <circle cx="710" cy="170" r="4.5" fill="var(--usb)" stroke="var(--paper)" stroke-width="1.5"/>
+    <path class="flow c-mix p-mic p-comp" d="M670 378 L766 378" marker-end="url(#fMix)"/>
+
+    <path class="flow c-mix p-mic" d="M420 70 L420 170"/>
+    <path class="flow c-mix p-mic p-comp" d="M420 170 L420 270"/>
+    <path class="flow c-mix p-mic p-comp p-mark" d="M420 270 L420 352 L414 352" marker-end="url(#fMix)"/>
+    <circle cx="420" cy="70" r="4.5" fill="var(--xlr)" stroke="var(--paper)" stroke-width="1.5"/>
+    <circle cx="420" cy="170" r="4.5" fill="var(--usb)" stroke="var(--paper)" stroke-width="1.5"/>
+    <circle cx="420" cy="270" r="4.5" fill="var(--pad)" stroke="var(--paper)" stroke-width="1.5"/>
+    <path class="flow c-mix p-mic p-comp p-mark" d="M410 384 L450 384 L450 498 L486 498" marker-end="url(#fMix)"/>
+    <path class="flow c-mix p-mic p-comp p-mark" d="M300 396 L300 462" marker-end="url(#fMix)"/>
+
+    <path class="flow c-card p-mic p-comp p-mark" d="M974 498 L986 498 L986 0 L940 0 L940 46" marker-end="url(#fSd)"/>
+    <text class="t-small" x="560" y="-8">card fills OBS gaps after the call (backup)</text>
+  </svg>
+  <div class="legend">
+    <span><svg viewBox="0 0 34 10" aria-hidden="true"><line x1="0" y1="5" x2="34" y2="5" stroke="var(--xlr)" stroke-width="3" stroke-dasharray="9 9"/></svg>your voice (even dashes)</span>
+    <span><svg viewBox="0 0 34 10" aria-hidden="true"><line x1="0" y1="5" x2="34" y2="5" stroke="var(--usb)" stroke-width="3" stroke-dasharray="15 3"/></svg>computer audio (long dashes, short gaps)</span>
+    <span><svg viewBox="0 0 34 10" aria-hidden="true"><line x1="2" y1="5" x2="34" y2="5" stroke="var(--pad)" stroke-width="3" stroke-dasharray="3 6" stroke-linecap="round"/></svg>marker (short dashes)</span>
+    <span><svg viewBox="0 0 34 10" aria-hidden="true"><line x1="0" y1="5" x2="34" y2="5" stroke="var(--phones)" stroke-width="3" stroke-dasharray="2 4 8 4"/></svg>a mix (dot-dash)</span>
+    <span><svg viewBox="0 0 34 10" aria-hidden="true"><line x1="2" y1="5" x2="34" y2="5" stroke="var(--sd)" stroke-width="2.5" stroke-dasharray="1 5" stroke-linecap="round"/></svg>card backup (dots)</span>
+  </div>
+</div>
 
 <blockquote>
 <strong>The one setting that will silently eat your markers:</strong> the recording output has to
 record Track 4, and <code>P4 Marker</code> has to feed it. If either is off, the pad plays and none
 of it ends up where the pipeline looks. <code>ripa</code> warns when the marker track is digital
-silence, and with a card take it reads the presses from the card's pad file instead. Sanity check a
-test recording with <code>ffprobe recording.mkv</code> and count four audio streams.
+silence, and with a card take it rebuilds the track from the card's pad file instead. Check a test
+recording with <code>ffprobe recording.mkv</code> and count four audio streams.
 </blockquote>
 
-<h2>Part 5: Prove it works before a real call <span class="tag cli">terminal</span> + <span class="tag gui">in the app</span></h2>
+<h2>Part 5: Mic level, noise and hearing yourself <span class="tag gui">in the app</span></h2>
+
+<ol>
+<li>Sit with the mic 2 to 5 cm from your mouth. Talk for a few seconds and watch the
+<code>P4 Mic</code> meter in the OBS Audio Mixer, not the P4next's bar (it has no numbers). Loud
+words should peak between -12 and -6 dB, in the yellow and never red; turn the INPUT 1 knob if they
+do not.</li>
+<li>Then stay quiet for a few seconds. The meter should barely flicker at the left edge. If it sits
+above the edge while the room is quiet, find the source before adding gain.</li>
+<li>Fix noise at the mic, not in processing. The PodMic is a dynamic mic with low output: sit close
+so the INPUT 1 knob can stay low, since every halving of distance buys about 6 dB of voice over
+hiss. Point the back of the mic at any fan, vent or computer you cannot turn off.</li>
+<li>You hear yourself through the P4next's headphone jack, which always carries the full mix, your
+mic included. That happens inside the P4next and never goes through the Mac, so there is no
+software delay. If it feels off, lower the headphone volume; do not turn on OBS monitoring.</li>
+</ol>
+
+<h2>Part 6: Prove it works before a real call <span class="tag cli">terminal</span> + <span class="tag gui">in the app</span></h2>
 
 <ol>
 <li>Start recording in OBS and press <strong>REC</strong> on the P4next, then press
@@ -342,7 +658,8 @@ press pad A again, and stop both.</li>
 <strong>Menu, USB File Transfer</strong>, run <code>ripcard</code>, and leave File Transfer as
 soon as it prints <code>Card ejected. Exit USB File Transfer on the P4next now.</code> The take
 is now in <code>~/Desktop/P4next-takes/&lt;take&gt;/</code>. Move that take folder into
-<code>~/calls/test/</code> next to the <code>.mkv</code>.</li>
+<code>~/calls/test/</code> next to the <code>.mkv</code>. (On a new machine the first
+<code>ripcard</code> copies every take already on the card; see Part 7.)</li>
 <li>Confirm the file really has four audio tracks:
 <pre><code>ffprobe -v error -show_entries stream=index,codec_type -of csv ~/calls/test/*.mkv
 # expect one 'video' line and four 'audio' lines</code></pre>
@@ -353,56 +670,109 @@ bash bin/extract_audio_stereo.sh ~/calls/test
 cat ~/calls/test/*/*.txt</code></pre>
 You should see <code>[You]</code> and <code>[Caller]</code> lines (a test with no Meet call has
 no caption names), two <code>[MARKER] marker</code> lines where you pressed pad A, a PNG for each
-in <code>&lt;name&gt;/markers/</code>, header lines saying Deepgram transcribed both tracks, and a
-header line saying the card lined up by the marker method. The run ends with a table of step times
-and a <em>ready for review</em> line.</li>
+in <code>&lt;name&gt;/markers/</code>, <code># transcript you:</code> and
+<code># transcript caller:</code> header lines naming Deepgram, and a <code># card take</code>
+header line saying the card offset was found <code>by markers</code>. The run ends with a table of
+step times and the <code>/process-transcript</code> command to run next.</li>
 </ol>
 
 <p>If both presses come back, the card lines up, and nobody on the far side heard the pad, the rig
 is done.</p>
 
-<h2>Part 6: The daily loop</h2>
+<h2>Part 7: Every call</h2>
 
+<h3>Before, about 2 minutes</h3>
 <ol>
-<li>Turn on Meet captions. Start recording in OBS and on the P4next, then <strong>press pad A
-once</strong> right away.
-That first press is what lines the card up with the video to the millisecond. Press it again during
-the call whenever something matters.</li>
-<li>Stop both recorders. Drop the <code>.mkv</code> in a folder.</li>
+<li>Turn the P4next on with the POWER button. Check the card is in.</li>
+<li>Headphones in PHONES 1. In Meet, check that speaker and mic both say <code>ZOOM P4next</code>,
+not AirPods or the MacBook. In OBS, check the scene is <code>Call P4</code>. Turn on Meet captions
+(CC).</li>
+<li>Do the quick level check from Part 5.</li>
+<li>Start OBS recording, then press <strong>REC</strong> on the P4next and check the red light is
+on and the timer is counting. Then <strong>press pad A once</strong> right away: that first press
+lands on both OBS and the card, and <code>ripa</code> uses it to line the card up with the video to
+the millisecond.</li>
+</ol>
+
+<p>The one step that can lose the backup is pressing REC on the P4next, so that is the one to watch.</p>
+
+<h3>During the call</h3>
+<ol>
+<li>Something worth coming back to? Tap pad A. You get a summary of the talk around it and a
+full-resolution screen grab.</li>
+<li>Mute in Meet, never with MUTE 1 (Part 2).</li>
+<li>Glance at the P4next timer now and then. If it is not moving, the card is not recording.</li>
+</ol>
+
+<h3>After the call</h3>
+<ol>
+<li>Press STOP on the P4next, then stop OBS.</li>
 <li>On the P4next open <strong>Menu, USB File Transfer</strong> and run <code>ripcard</code>. It
 copies every take not already pulled into <code>~/Desktop/P4next-takes/&lt;take&gt;/</code>
 (<code>CARD_INBOX</code> moves it), ejects the card, and prints
 <code>Card ejected. Exit USB File Transfer on the P4next now.</code> Do that right away: while
 File Transfer is on, the P4next is not the Mac's audio device and you hear nothing from the
-computer. Nothing on the card is ever deleted or changed, and the unused MIC2 to MIC4 files stay
-on the card (<code>PULL_ALL_INPUTS=1</code> copies them too). A progress line shows speed and
-time left. Every pulled take is listed in <code>~/Desktop/P4next-takes/.pulled</code>, so a take
-you have moved or deleted is never copied again (<code>PULL_AGAIN=1</code> ignores the list).
-Clear the card from the P4next menu now and then.</li>
-<li>Move the recordings that matter into their day folder,
-<code>~/Desktop/call_logs/&lt;yyyy-wNN&gt;/&lt;yyyy-mm-dd&gt;/</code>, and rename each <code>.mkv</code>
-to something you will recognize, say <code>2026-11-10-corey-sync.mkv</code>. Move its take folder
-out of <code>~/Desktop/P4next-takes/</code> into the same day folder and rename it to match:
-<code>2026-11-10-corey-sync.card/</code>. Leave the files inside with their P4next names. A take
-folder you forget to rename still works: <code>ripa</code> pairs an unrenamed
-<code>yymmdd_hhmmss/</code> folder with the recording that started closest to it, says how far apart
-the two starts were, and refuses past 10 minutes. Use <code>mv</code> (or a Finder move on the same
-disk) for the <code>.mkv</code>, which keeps the creation time that pairing reads.</li>
-<li><code>ripa &lt;day folder&gt;</code>, whenever you like. It reads each take where it sits and
-never moves it, and never reads the card or the <code>P4next-takes</code> inbox, which is only a
-staging area. It prints its six steps as <code>[1 of 6]</code> to <code>[6 of 6]</code>, sends both
-tracks to Deepgram at once while it reads caption frames in the background, names the far side, and
-ends with a table of step times, a health line per track (did OBS drop anything, did the card cover
-it), and the exact next command.</li>
-<li><code>/process-transcript &lt;call folder&gt;</code> in Claude Code. It writes
-<code>&lt;name&gt;-call.html</code>, with what you were asked to do and what is owed to you first,
-and opens it in Chrome. Nothing runs on a schedule: filing a call is what puts it in the
+computer. A progress line shows speed and time left. See <a href="#ripcard">How ripcard
+copies</a> below for speed and the faster card reader route.</li>
+<li>For each call worth keeping, make a call folder inside its day folder and name it after the
+meeting: <code>~/Desktop/call_logs/&lt;yyyy-wNN&gt;/&lt;yyyy-mm-dd&gt;/&lt;call-name&gt;/</code>,
+for example <code>call_logs/2026-w49/2026-12-04/event-triage/</code>. Move the <code>.mkv</code>
+and its take folder from <code>~/Desktop/P4next-takes/</code> into it. Leave both names as they
+are: <code>ripa</code> pairs an unrenamed <code>yymmdd_hhmmss/</code> take with the recording that
+started closest to it, says how far apart the two starts were, and refuses past 10 minutes
+(renaming the take to <code>&lt;call-name&gt;.card/</code> skips the time match). Use
+<code>mv</code> or a Finder move on the same disk for the <code>.mkv</code>, which keeps the
+creation time that pairing reads.</li>
+<li><code>ripa &lt;call folder&gt;</code>, or leave it for <code>ripo</code> overnight. It reads the
+take where it sits and never moves it, and never reads the card or the <code>P4next-takes</code>
+inbox, which is only a staging area. It prints its steps as <code>[1 of 6]</code> to
+<code>[6 of 6]</code>, sends both tracks to Deepgram at once while it reads caption frames in the
+background, names the far side, writes a health line per track to <code>parts/health.txt</code>
+(did OBS drop anything, did the card cover it), and ends with a table of step times and the exact
+next command. Outputs go in <code>&lt;call-name&gt;/&lt;call-name&gt;/</code>, named after the
+folder.</li>
+<li><code>/process-transcript &lt;call folder&gt;</code> in Claude Code. It writes the notes page
+beside the folder as <code>&lt;day&gt;/&lt;call-name&gt;.html</code>, with what you were asked to
+do and what is owed to you first, and opens it in Chrome. Then
+<code>python3 ~/Developer/casting-call/skills/process-transcript/browse.py</code> rebuilds the
+index, week and day pages. Nothing runs on a schedule: filing a call is what puts it in the
 pipeline.</li>
-<li>Optional, only when you want to watch it back:
-<code>ripv &lt;folder&gt;</code> renders a playable <code>.mp4</code>. With a card take its soundtrack
-is the card's stereo mix, lined up to the video; without one it is OBS Track 1. An
-<code>.mp4</code> rendered before <code>ripa</code> lined the card up is rendered again.</li>
+<li>Optional, only when you want to watch it back: <code>ripv &lt;call folder&gt;</code> renders a
+playable <code>.mp4</code>. With a lined-up card take its soundtrack is the card's stereo mix;
+without one it is OBS Track 1. An <code>.mp4</code> older than its <code>align.json</code> is
+rendered again. <code>ripo</code> does <code>ripa</code>, then <code>ripv</code>, for every
+recording under <code>~/Desktop/call_logs</code> that needs it, then moves each <code>.mkv</code>
+to the Trash once its transcript, mp3 and a full-length mp4 exist. <code>DRY_RUN=1 ripo</code>
+shows the plan first.</li>
 </ol>
+
+<p>Two naming rules for the call folder: its name must not start with a digit, and it should hold
+one <code>.mkv</code>. Otherwise (a day folder of loose recordings, an older dated folder like
+<code>2026-10-20-ojus-interview/</code>, or two recordings because OBS restarted) the outputs keep
+the <code>.mkv</code>'s own name and the notes page lands next to the transcript as
+<code>&lt;name&gt;-call.html</code>. The rule lives in <code>bin/layout.sh</code>.</p>
+
+<h3 id="ripcard">How ripcard copies</h3>
+
+<p>Over USB File Transfer the copy runs at about 5 MB/s: a 61-minute take, 3.7 GB, took 12 minutes,
+and the Mac has no P4next audio the whole time. Nothing on the card is ever deleted or changed, and
+the unused MIC2 to MIC4 files stay on the card (<code>PULL_ALL_INPUTS=1</code> copies them too).
+Clear the card from the P4next menu now and then.</p>
+
+<p><strong>A USB-C microSD card reader is much faster.</strong> Stop recording, take the card out of
+the P4next, put it in the reader, and run <code>ripcard</code>. It reads the same layout from any
+mounted folder (stereo mixes at the card root, the rest under
+<code>P4next_Multitrack/&lt;take&gt;/</code>) and ejects the card when it is done. If the card
+mounts somewhere other than <code>/Volumes/P4NEXT_SD</code>, point it there:
+<code>CARD_VOLUME=/Volumes/&lt;name&gt; ripcard</code>. Ignore the line about exiting File Transfer,
+and put the card back in the P4next before the next call.</p>
+
+<p><strong>The record of pulled takes</strong> is <code>~/Desktop/P4next-takes/.pulled</code>, one
+take name per line. A take listed there is never copied again, even after you move it out of the
+inbox. If the file is missing takes, <code>ripcard</code> copies all of those old takes again
+(skipping only files whose copy still sits in the inbox at the same size). That is what happens on
+a new machine, so either clear the card first, copy <code>.pulled</code> over from the old Mac, or
+expect a long first pull. <code>PULL_AGAIN=1</code> ignores the list on purpose.</p>
 
 <blockquote>
 <strong>Older recordings still work.</strong> Files from the Elgato Wave and Stream Deck rig, with
@@ -411,7 +781,7 @@ the first few presses and switches to the seven-clip parser when it hears one of
 <code>MARKER_MODE=legacy</code> forces it.
 </blockquote>
 
-<h2>Part 7: When an OBS track drops out</h2>
+<h2>Part 8: When a recorder drops out</h2>
 
 <p>OBS audio capture can die mid-call and record silence from that point on, with no error in its
 log. On a track that fell back to whisper, the lines whisper invents on dead audio are stripped
@@ -420,8 +790,9 @@ automatically, so the transcript does not fill up with fake "thank you" and "sub
 <p><strong>With a card take</strong>, the gap is filled from the card. <code>ripa</code> lines the
 card up with the video (pad presses first, then speech, then the two clocks), and any stretch where
 OBS Track 2 or Track 3 is silent while the card's <code>MIC1</code> or <code>USB</code> file has
-sound is cut from the card and spliced in before transcription. The transcript header names which
-spans came from the card and how it was lined up.</p>
+sound is cut from the card and spliced in before transcription. A silent Track 4 is rebuilt from
+<code>SOUND_PAD</code>. The transcript header names which spans came from the card and how it was
+lined up.</p>
 
 <p><strong>Without a card take</strong>, for Google Meet calls, any stretch of a minute or more where
 Track 3 is quiet gets the Meet captions read over just that stretch. If they show someone other
@@ -441,7 +812,27 @@ check off.</p>
 transcript has a gap. To rebuild a whole recording from a fixed caption region by hand:</p>
 <pre><code>bash bin/stitch_captions.sh &lt;recording&gt; --region x,y,w,h</code></pre>
 
-<p class="meta">casting-call · new-machine setup · updated 2026-11-16 (Deepgram, caption names, ripcard)</p>
+<p><strong>No OBS recording at all</strong> (it crashed or would not open): the card take alone
+becomes an audio-only call. Copy the take's <code>_MIC1.wav</code>, <code>_USB.wav</code> and
+<code>_SOUND_PAD.wav</code> into a call folder with any screenshots from the call, then run
+<code>ripa</code> on the day folder. The far side stays <code>[Caller]</code> because there are no
+captions to read. Details are in the user guide.</p>
+
+<script>
+  (function () {
+    var svg = document.getElementById('flow')
+    var buttons = document.querySelectorAll('.filters button')
+    if (!svg) return
+    buttons.forEach(function (b) {
+      b.addEventListener('click', function () {
+        svg.setAttribute('data-focus', b.dataset.f)
+        buttons.forEach(function (o) { o.setAttribute('aria-pressed', o === b ? 'true' : 'false') })
+      })
+    })
+  })()
+</script>
+
+<p class="meta">casting-call · new-machine setup · updated 2026-12-14</p>
 <!-- ===== CONTENT END ===== -->
 
 <script>

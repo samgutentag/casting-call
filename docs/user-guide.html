@@ -89,12 +89,12 @@
 <ol>
   <li><strong>Before the call:</strong> P4next on, OBS on the <code>Call P4</code> scene, Meet captions (CC) on. Start OBS recording, press REC on the P4next, then press pad A once. That first press lines the card up with the video later.</li>
   <li><strong>During:</strong> press pad A whenever a moment is worth coming back to. Mute in Meet, not on the P4next.</li>
-  <li><strong>After:</strong> stop both recorders. On the P4next, Menu &gt; USB File Transfer, run <code>ripcard</code>, and exit File Transfer as soon as it says so.</li>
+  <li><strong>After:</strong> stop both recorders. On the P4next, Menu &gt; USB File Transfer, run <code>ripcard</code>, and exit File Transfer as soon as it says so. (A USB-C microSD card reader is much faster than File Transfer; see <a href="#card">Pull the card</a>.)</li>
   <li><strong>File it:</strong> for a call worth keeping, make a call folder <code>call_logs/&lt;week&gt;/&lt;date&gt;/&lt;call-name&gt;/</code> and drop the <code>.mkv</code> and its card take in it, both as they are. No renaming.</li>
   <li><strong>Transcribe:</strong> <code>ripa</code> on the call folder, or <code>ripo</code> overnight for everything not done yet.</li>
   <li><strong>Review:</strong> <code>/process-transcript</code> on the call folder, in Claude Code. The report lands beside the folder as <code>&lt;call-name&gt;.html</code> and opens in Chrome.</li>
 </ol>
-<p>The rig itself (wiring, P4next menu settings, the OBS scene) is in <code>docs/setup-guide.html</code> and on the call rig page in <code>docs/call-rig/</code>.</p>
+<p>The rig itself (wiring, P4next menu settings, the OBS scene) is in the <a href="setup-guide.html">setup guide</a>. How the pieces connect, and how long each step takes, is on the <a href="pipeline.html">pipeline page</a>.</p>
 
 <h2 id="install">3. Install and prerequisites</h2>
 <pre><code>brew install ffmpeg tesseract whisper-cpp
@@ -104,7 +104,8 @@ brew install gum
 pip3 install --break-system-packages rich
 # Deepgram key, in the repo root (gitignored)
 echo 'DEEPGRAM_API_KEY=...' &gt;&gt; ~/Developer/casting-call/.env
-# whisper model, only used as the fallback (~3 GB, one time)
+# whisper model (~3 GB, one time). ripa will not start without it: it is the
+# fallback transcriber, and it hears the first few marker presses on each call
 mkdir -p ~/whisper-models
 curl -o ~/whisper-models/ggml-large-v3.bin -L \
   'https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-large-v3.bin?download=true'
@@ -134,20 +135,22 @@ ln -sfn ~/Developer/casting-call/skills/process-transcript ~/.claude/skills/proc
 <p>While the P4next is in USB File Transfer mode it is not the Mac's audio device, so you hear no computer audio. <code>ripcard</code> keeps that window short: it copies only takes it has not pulled before into <code>~/Desktop/P4next-takes/</code>, ejects the card, and prints <em>Card ejected. Exit USB File Transfer on the P4next now.</em></p>
 <pre><code>ripcard        # run from any folder</code></pre>
 <ul>
-  <li><strong>Progress:</strong> one line with percent, MB, speed, time left and the current file. A one-hour call is about 3.7 GB, a few minutes over the P4next's USB.</li>
-  <li><strong>Never twice:</strong> every pulled take is listed in <code>~/Desktop/P4next-takes/.pulled</code>, so a take you moved into <code>call_logs</code> or deleted is not copied again. <code>PULL_AGAIN=1 ripcard</code> ignores that list.</li>
+  <li><strong>Progress:</strong> one line with percent, MB, speed, time left and the current file.</li>
+  <li><strong>It is slow over the P4next:</strong> USB File Transfer copies at about 5 MB/s. A 61-minute take is about 3.7 GB and took 12 minutes. A USB-C microSD card reader is much faster: take the card out of the P4next, put it in the reader, and run <code>ripcard</code> the same way. If the card mounts under a name other than <code>P4NEXT_SD</code>, run <code>CARD_VOLUME=/Volumes/&lt;name&gt; ripcard</code>.</li>
+  <li><strong>Never twice, if the record is right:</strong> every pulled take's folder name is listed, one per line, in <code>~/Desktop/P4next-takes/.pulled</code>, so a take you moved into <code>call_logs</code> or deleted is not copied again. If that file is missing takes (deleted, or older than the file), <code>ripcard</code> copies every one of those old takes still on the card again, which over the P4next costs minutes per take. Add the missing folder names to <code>.pulled</code>, or clear old takes off the card. <code>PULL_AGAIN=1 ripcard</code> ignores the list on purpose.</li>
   <li><strong>Skipped on purpose:</strong> MIC2 to MIC4 are unused inputs and pure silence. <code>PULL_ALL_INPUTS=1</code> copies them anyway.</li>
   <li><strong>Safe:</strong> nothing on the card is changed or deleted. Clear the card from the P4next menu now and then. If a copy fails, the card stays mounted and you rerun.</li>
 </ul>
 
 <h2 id="file">6. File the call</h2>
-<p>This step is manual on purpose: only calls worth keeping go in. Since 2026-12-07 every call gets its own folder, named after the calendar event. The recording and the card take go in it untouched, and everything <code>ripa</code> makes is named after the folder.</p>
+<p>This step is manual on purpose: only calls worth keeping go in. Since 2026-12-07 every call gets its own folder, named after the calendar event. The recording and the card take go in it untouched, and everything <code>ripa</code> and <code>ripv</code> make is named after the folder. The folder name must start with a letter, not a digit, and the folder must hold exactly one <code>.mkv</code>; otherwise outputs keep the <code>.mkv</code>'s own name.</p>
 <pre><code>call_logs/2026-w50/2026-12-07/
   design-system.html                  &lt;- /process-transcript writes the notes page here
   design-system/                      &lt;- the call folder you make
     2026-12-07 11-31-57.mkv           &lt;- from ~/Desktop, as OBS named it
     261207_113054/                    &lt;- from ~/Desktop/P4next-takes/, as the card named it
-    design-system/                    &lt;- ripa writes this: design-system.txt, .mp3, .mp4, markers/</code></pre>
+    design-system/                    &lt;- ripa writes this: design-system.txt, .mp3, markers/
+                                         ripv adds design-system.mp4</code></pre>
 <ul>
   <li><strong>Pairing:</strong> the take is matched to the recording by start time, and <code>ripa</code> says which one it picked. It refuses a pairing more than 10 minutes apart. A take renamed <code>&lt;call-name&gt;.card/</code> also works.</li>
   <li><strong>Week folders</strong> use ISO week numbers (<code>2026-w50</code>), day folders are <code>YYYY-MM-DD</code>.</li>
@@ -158,16 +161,16 @@ ln -sfn ~/Developer/casting-call/skills/process-transcript ~/.claude/skills/proc
 <pre><code>ripa ~/Desktop/call_logs/2026-w50/2026-12-07/design-system
 # or, without the alias:
 bash bin/extract_audio_stereo.sh ~/Desktop/call_logs/2026-w50/2026-12-07/design-system</code></pre>
-<p>For each recording without a transcript, <code>ripa</code> runs six steps and prints them as <code>[1 of 6]</code> to <code>[6 of 6]</code>:</p>
+<p>For each recording without a transcript, <code>ripa</code> runs six steps and prints them as <code>[1 of 6]</code> to <code>[6 of 6]</code> (an audio-only call adds a seventh, Screenshots):</p>
 <ol>
-  <li><strong>Extract tracks</strong> from the <code>.mkv</code>. Reading Meet's caption frames starts at the same time, in the background, cached to <code>parts/caption-frames.json</code>.</li>
+  <li><strong>Extract tracks</strong> from the <code>.mkv</code>. Loudness leveling (ffmpeg's <code>loudnorm</code>) is almost all of this step and uses one CPU core, so <code>ripa</code> runs three ffmpeg processes at once: your track, the far side, and the master mix with the marker track. On a 61-minute call the step takes about 2 minutes. Older three-track recordings, which have no master mix, still use one pass. Reading Meet's caption frames starts at the same time, in the background (see <a href="#names">How far-side names are found</a>).</li>
   <li><strong>Card take:</strong> line it up with the video from the pad presses (written to <code>align.json</code>), then fill any OBS dropout from the matching card file.</li>
   <li><strong>Transcribe</strong> both tracks with Deepgram nova-3 at the same time. Your track is plain; the far side is diarized, so Deepgram splits it into speakers. If a request fails, that track falls back to whisper on this Mac, with a loud warning line.</li>
   <li><strong>Caption backup:</strong> on a Meet call, a long far-side silence with no card to fill it gets its words from the on-screen captions.</li>
   <li><strong>Caption names:</strong> each Deepgram speaker gets the Meet caption name its words belong to (details below).</li>
   <li><strong>Markers and frames:</strong> each pad press and PLAY mark becomes a <code>[MARKER] marker</code> line and a full-resolution PNG in <code>markers/</code>.</li>
 </ol>
-<p>It ends with a table of step times, the total, and a <em>ready for review</em> line with the exact <code>/process-transcript</code> command to run next. With gum and rich installed the output is styled; <code>RIPA_PLAIN=1</code> or a missing tool gives plain text. Statuses always say ok, warn or failed in words.</p>
+<p>It ends with a table of step times, the total, and a <em>ready for review</em> line with the exact <code>/process-transcript</code> command to run next. With gum and rich installed the output is styled; <code>RIPA_PLAIN=1</code> or a missing tool gives plain text. Statuses always say ok, warn, failed or skipped in words, never by color alone.</p>
 
 <figure>
   <div class="diagram">
@@ -221,19 +224,19 @@ bash bin/extract_audio_stereo.sh ~/Desktop/call_logs/2026-w50/2026-12-07/design-
   <thead><tr><th>Piece</th><th>First choice</th><th>If it drops out</th><th>Last resort</th></tr></thead>
   <tbody>
     <tr><td>Your words</td><td>OBS Track 2</td><td>Card <code>_MIC1</code></td><td>none, the line is lost</td></tr>
-    <tr><td>Far side</td><td>OBS Track 3</td><td>Card <code>_USB</code></td><td>Meet captions, for gaps of 60 seconds or more</td></tr>
+    <tr><td>Far side</td><td>OBS Track 3</td><td>Card <code>_USB</code></td><td>Meet captions, for 60 seconds or more of silence, or 120 seconds or more with no far-side lines</td></tr>
     <tr><td>Markers</td><td>OBS Track 4</td><td>Card <code>_SOUND_PAD</code> rebuilds a silent track</td><td>none, the call has no presses</td></tr>
     <tr><td><code>.mp4</code> soundtrack</td><td>Card stereo mix, when lined up</td><td>OBS Track 1</td><td></td></tr>
   </tbody>
 </table>
 <ul>
   <li><strong>No card take</strong> (traveling, or the P4next was off): <code>ripa</code> runs on the OBS tracks alone, exactly as it did before the P4next, with the caption backup still on.</li>
-  <li><strong>No OBS recording:</strong> a card take on its own becomes an audio-only call, with your screenshots standing in for video.</li>
+  <li><strong>No OBS recording:</strong> a card take on its own in a call folder becomes an audio-only call, with your screenshots standing in for video. Each screenshot is placed by its capture time; one within 60 seconds of a pad press becomes that marker's frame. There is no video, so no caption names: the far side stays <code>Caller</code>.</li>
   <li><strong>Never read:</strong> the mounted card and <code>~/Desktop/P4next-takes/</code>. Only a take filed in the call folder is used.</li>
 </ul>
 
-<h3>How far-side names are found</h3>
-<p>Meet labels every caption with the speaker's display name, so turn captions on for every call. <code>ripa</code> reads a frame every 2 seconds, finds the caption panel from Meet's red end-call button (so the window can move), and collects the names. There is no roster: names come from the captions alone.</p>
+<h3 id="names">How far-side names are found</h3>
+<p>Meet labels every caption with the speaker's display name, so turn captions on for every call. In the background, from the start of the run, <code>ripa</code> first samples 40 frames spread over the call and looks only for Meet's red end-call button. If fewer than 3 have it (a Roam or Zoom call, say; Roam's red leave button can pass for Meet's in a frame or two), it saves those 40 frames as the cache and skips the full read, so the naming step finishes at once and the far side stays <code>Caller</code>. If Meet is there, it reads a frame every 2 seconds, finds the caption panel from the end-call button (so the window can move), and collects the names. Either way the frames are cached in <code>parts/caption-frames.json</code>, and a rerun reuses that cache. There is no roster: names come from the captions alone.</p>
 <ul>
   <li>Misreads are folded into the most common spelling ("Corey", "Corey Weathore" and "Corey Weathers" are one person). A name seen in only one frame is dropped, and "You" (Meet's label for you, including OCR misreads like "vou") never counts.</li>
   <li>Caption words are shifted 2.5 seconds earlier, because captions trail the voice.</li>
@@ -245,7 +248,7 @@ bash bin/extract_audio_stereo.sh ~/Desktop/call_logs/2026-w50/2026-12-07/design-
 <div class="warn">Transcription sends each track to Deepgram. Every request carries <code>mip_opt_out=true</code>, which keeps the call audio out of Deepgram's Model Improvement Program, and it cannot be turned off. <code>TRANSCRIBER=whisper ripa ...</code> keeps the whole run on this Mac.</div>
 
 <h3>What it writes</h3>
-<p><code>name</code> is the call folder's name in the call-folder layout, otherwise the <code>.mkv</code>'s own name.</p>
+<p><code>name</code> is the call folder's name in the call-folder layout, otherwise the <code>.mkv</code>'s own name. <code>ripv</code> adds <code>name.mp4</code> to the same folder.</p>
 <pre><code>name/
   name.txt                  the merged transcript
   name.mp3                  the whole call, for the report's audio player
@@ -253,26 +256,26 @@ bash bin/extract_audio_stereo.sh ~/Desktop/call_logs/2026-w50/2026-12-07/design-
   markers.json              each marker's time, type and frame
   align.json                card offset and how it was found
   parts/                    per-track audio and transcripts, Deepgram responses,
-                            caption-frames.json, speaker-names.json, pre-names.txt,
+                            caption-frames.json (+ .log), speaker-names.json, pre-names.txt,
                             health.txt (OBS against the card, per track)</code></pre>
 
 <h2 id="report">8. Review the call <span class="tag">/process-transcript</span></h2>
 <p>In Claude Code, from any folder:</p>
 <pre><code>/process-transcript ~/Desktop/call_logs/2026-w50/2026-12-07/design-system</code></pre>
-<p>In the call-folder layout it writes <code>&lt;day&gt;/&lt;call-name&gt;.html</code>, beside the call folder, and opens it in Chrome. Older layouts get <code>&lt;name&gt;-call.html</code> next to the transcript. Give it a day folder and it also writes a day page.</p>
-<p>To browse everything, rebuild the index, week and day pages:</p>
-<pre><code>python3 ~/Developer/casting-call/skills/process-transcript/browse.py --root ~/Desktop/call_logs</code></pre>
-<p>The index leads with what was asked of you in the last three weeks, then one card per week. It never overwrites a page it did not write, and keeps a hand-written index as <code>index.pre-browse.html</code>.</p>
+<p>In the call-folder layout it writes <code>&lt;day&gt;/&lt;call-name&gt;.html</code>, beside the call folder, and opens it in Chrome. Older layouts get <code>&lt;name&gt;-call.html</code> next to the transcript. A call that already has its page is skipped unless you ask to reprocess it. Give it a day folder and it also writes the day page, <code>&lt;day&gt;/&lt;day&gt;-day.html</code>.</p>
+<p>To browse everything, rebuild the index, week and day pages (<code>--root</code> defaults to <code>~/Desktop/call_logs</code>):</p>
+<pre><code>python3 ~/Developer/casting-call/skills/process-transcript/browse.py</code></pre>
+<p>The top <code>index.html</code> leads with what was asked of you in the last three weeks, then one card per week. Each week gets <code>&lt;week&gt;/&lt;week&gt;-week.html</code>, and any day without a day page gets a simple one. It never overwrites a day page the skill wrote or a hand-written week page, and keeps a hand-written index as <code>index.pre-browse.html</code>.</p>
 <p><strong>Always visible, in this order:</strong></p>
 <ol>
-  <li>Stat tiles (length, people, asks, owed, marked) and a play bar that stays at the top.</li>
+  <li>Stat tiles (call length, people, asks of you, owed to you, marked moments) and an audio player that stays at the top.</li>
   <li><strong>Asks of you:</strong> "Corey Weathers asked you to ..." or "You said you'd ...", each with a ▶ button that plays from that moment.</li>
   <li><strong>Owed to you:</strong> "Greg will ...".</li>
   <li><strong>Summary</strong> and <strong>Decisions</strong>.</li>
   <li><strong>Marked moments:</strong> each pad press with a one-line summary of the talk around it and its screen grab.</li>
 </ol>
 <p><strong>Behind Show more:</strong> open questions, the call cut into subject sections, <em>Who's speaking</em> (one labeled row per person, talk share, how the names were found), and <em>Transcript by speaker</em> (one column per person, four on screen, scroll sideways for more). Rows and columns carry each person's name, so nothing relies on color.</p>
-<p>Lines the model found, rather than ones you flagged, carry an <em>inferred</em> badge so you can prune them. A machine-readable <code>&lt;name&gt;-summary.json</code> (people, asks, owed, decisions, subjects, markers) is written next to the page for cross-call logs later.</p>
+<p>Lines the model found, rather than ones you flagged, carry an <em>inferred</em> badge so you can prune them. A machine-readable summary (people, asks, owed, decisions, subjects, markers) is written next to the page, named after it: <code>&lt;call-name&gt;-summary.json</code> in the call-folder layout, <code>&lt;name&gt;-summary.json</code> otherwise. The browse pages are built from these.</p>
 
 <h2 id="commands">9. Commands and settings</h2>
 <table>
@@ -280,8 +283,8 @@ bash bin/extract_audio_stereo.sh ~/Desktop/call_logs/2026-w50/2026-12-07/design-
   <tbody>
     <tr><td><code>ripcard</code></td><td><code>pull_card.sh</code></td><td>Copy new card takes to <code>~/Desktop/P4next-takes/</code>, eject, tell you to exit File Transfer.</td></tr>
     <tr><td><code>ripa [dir]</code></td><td><code>extract_audio_stereo.sh</code></td><td>Transcribe every new recording in a folder, name the far side, fill dropouts, save marker frames.</td></tr>
-    <tr><td><code>ripv [dir]</code></td><td><code>convert_video.sh</code></td><td>Optional small <code>.mp4</code> to watch later; its soundtrack is the card's mix when a take is lined up.</td></tr>
-    <tr><td><code>ripo</code></td><td><code>overnight_rip.sh</code></td><td><code>ripa</code> (with the call's card take) and <code>ripv</code> on anything not done, then moves each <code>.mkv</code> to the Trash once its mp3, transcript and a full-length mp4 exist. Run by hand only; nothing schedules it.</td></tr>
+    <tr><td><code>ripv [dir]</code></td><td><code>convert_video.sh</code></td><td>Optional small <code>.mp4</code> to watch later, with a live progress bar; its soundtrack is the card's mix when a take is lined up.</td></tr>
+    <tr><td><code>ripo [root]</code></td><td><code>overnight_rip.sh</code></td><td><code>ripa</code> (with the call's card take) and <code>ripv</code> on anything not done under <code>~/Desktop/call_logs</code>, then moves each <code>.mkv</code> to the Trash once its mp3, transcript and a full-length mp4 exist. Timestamps each step into a log in the root. Run by hand only; nothing schedules it.</td></tr>
     <tr><td><code>ripcap rec --region ...</code></td><td><code>stitch_captions.sh</code></td><td>Rebuild a whole far side from captions when its audio is unusable.</td></tr>
     <tr><td><code>rips rec --region ...</code></td><td><code>extract_speakers.sh</code></td><td>Older roster-based naming. <code>ripa</code> now names speakers without a roster.</td></tr>
   </tbody>
@@ -296,13 +299,17 @@ bash bin/extract_audio_stereo.sh ~/Desktop/call_logs/2026-w50/2026-12-07/design-
     <tr><td><code>MARKER_TRACK</code></td><td>auto</td><td>Read markers from another track, for a misrouted recording.</td></tr>
     <tr><td><code>RIPA_PLAIN</code></td><td>off</td><td><code>1</code> prints plain text even with gum and rich installed.</td></tr>
     <tr><td><code>RIPA_PYTHON</code></td><td><code>python3</code></td><td>Which Python runs the helpers (a venv with rich, for example).</td></tr>
+    <tr><td><code>CARD_CLOCK_OFFSET</code></td><td>none</td><td>Seconds the P4next clock runs behind the Mac, for an audio-only call whose screenshots land off.</td></tr>
+    <tr><td><code>CARD_VOLUME</code></td><td><code>/Volumes/P4NEXT_SD</code></td><td>Where <code>ripcard</code> looks for the card (change it for a card reader that mounts it under another name).</td></tr>
     <tr><td><code>CARD_INBOX</code></td><td><code>~/Desktop/P4next-takes</code></td><td>Where <code>ripcard</code> puts takes.</td></tr>
     <tr><td><code>PULL_AGAIN</code>, <code>PULL_ALL_INPUTS</code></td><td>off</td><td><code>ripcard</code>: copy takes pulled before; also copy the silent inputs.</td></tr>
+    <tr><td><code>RIPV_BAR</code></td><td><code>1</code></td><td><code>0</code> turns off <code>ripv</code>'s live progress bar.</td></tr>
+    <tr><td><code>DRY_RUN</code></td><td>off</td><td><code>1</code> makes <code>ripo</code> report its plan and change nothing.</td></tr>
   </tbody>
 </table>
 
 <h2 id="other">10. Other tools</h2>
-<p><code>ripv</code> renders a small H.265 <code>.mp4</code> of a call to watch back, about 40 times smaller than the <code>.mkv</code>. <code>ripcap</code> rebuilds a whole far side from captions given a fixed <code>--region x,y,w,h</code>; <code>ripa</code>'s automatic caption backup does not need a region. <code>rips</code> is the older naming tool that matches captions against a roster file; it stays for old recordings but is no longer needed.</p>
+<p><code>ripv</code> renders a small H.265 <code>.mp4</code> of a call to watch back, far smaller than the <code>.mkv</code>. In a terminal it draws a live bar with percent, time done, speed and time left; the log <code>ripo</code> keeps gets a plain line every 5%. An <code>.mp4</code> rendered before <code>ripa</code> lined up the card is rendered again, so it picks up the card soundtrack. <code>ripo</code> keeps the Mac awake while it runs and ends with the space reclaimed (nothing is freed until you empty the Trash). <code>ripcap</code> rebuilds a whole far side from captions given a fixed <code>--region x,y,w,h</code>; <code>ripa</code>'s automatic caption backup does not need a region. <code>rips</code> is the older naming tool that matches captions against a roster file; it stays for old recordings but is no longer needed.</p>
 <p>Recordings from before 2026-11-14 used seven Stream Deck keys for markers (<code>topic</code>, <code>action-me</code> and so on). <code>ripa</code> still reads those, and the report still renders them.</p>
 
 <h2 id="faq">11. Good to know</h2>
@@ -310,7 +317,7 @@ bash bin/extract_audio_stereo.sh ~/Desktop/call_logs/2026-w50/2026-12-07/design-
   <dt>Is it safe to rerun?</dt>
   <dd>Yes. <code>ripa</code> skips any recording that already has a transcript, so rerunning a folder only picks up new files. Delete a transcript to rebuild it.</dd>
   <dt>Why are some far-side lines still "Caller"?</dt>
-  <dd>No name won clearly: captions were off, Meet was not on screen, or people overlapped. <code>parts/speaker-names.json</code> shows the votes.</dd>
+  <dd>No name won clearly: captions were off, Meet was not on screen, or people overlapped. On a Roam or Zoom call every far-side line stays <code>Caller</code>, because names come only from Meet's captions; <code>parts/caption-frames.log</code> says when Meet was not found. <code>parts/speaker-names.json</code> shows the votes.</dd>
   <dt>Who is "(second voice)"?</dt>
   <dd>A second voice on one person's connection, often a voice demo they played. On the 2026-11-16 weekly it was Ed's game, which Deepgram split out from Ed.</dd>
   <dt>Do people on the call hear the marker?</dt>
@@ -318,10 +325,10 @@ bash bin/extract_audio_stereo.sh ~/Desktop/call_logs/2026-w50/2026-12-07/design-
   <dt>Does anything leave my machine?</dt>
   <dd>Each track's audio goes to Deepgram for transcription, with <code>mip_opt_out=true</code> on every request. Caption reading, naming, frames and the report all run locally. <code>TRANSCRIBER=whisper</code> keeps transcription local too.</dd>
   <dt>How long does it take?</dt>
-  <dd>Transcription takes seconds. For an hour of 4K call, extracting tracks and reading captions take a few minutes each, and they run at the same time.</dd>
+  <dd>Measured on a 61-minute call: <code>ripcard</code> over USB File Transfer took 12 minutes (a card reader cuts most of that), and <code>ripa</code> took 5:08: about 2 minutes extracting tracks and about 2:20 lining up the card. Transcription takes seconds. On a Meet call the full caption read takes minutes but runs in the background alongside the other steps; on a call without Meet it is skipped. The <a href="pipeline.html">pipeline page</a> charts where the time goes.</dd>
 </dl>
 
 <hr class="soft">
-<p class="updated">Updated 2026-12-08. Companion to <code>docs/setup-guide.html</code> (building the rig) and <code>docs/pipeline-flow.html</code> (how the pieces connect). If the tool behaves differently from this guide, the code is the source of truth.</p>
+<p class="updated">Updated 2026-12-14. Companion to the <a href="setup-guide.html">setup guide</a> (building and wiring the rig) and the <a href="pipeline.html">pipeline page</a> (how the pieces connect and where the time goes). If the tool behaves differently from this guide, the code is the source of truth.</p>
 </body>
 </html>

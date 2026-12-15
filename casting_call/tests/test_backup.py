@@ -195,3 +195,20 @@ def test_splice_replaces_only_far_side_lines_inside_the_window():
 def test_parse_windows():
     assert parse_windows('312.5:871,1500:1620') == [(312.5, 871.0), (1500.0, 1620.0)]
     assert parse_windows('') == []
+
+
+def test_meet_probe_spreads_frames_over_the_call():
+    from casting_call import backup
+    seen = []
+    probe = backup.meet_probe("v.mkv", 400.0, n=4, jobs=2,
+                              has_meet=lambda t: seen.append(t) or t > 300)
+    assert [t for t, _, _ in probe] == [50.0, 150.0, 250.0, 350.0]
+    assert [f for _, _, f in probe] == [False, False, False, True]
+    assert all(lines == [] for _, lines, _ in probe)
+
+
+def test_one_or_two_probe_hits_are_not_a_meet_call():
+    from casting_call import backup
+    frames = lambda hits: [(float(i), [], i < hits) for i in range(40)]
+    assert not backup.meet_on_screen(frames(2))     # Roam's red leave button, 2026-12-14
+    assert backup.meet_on_screen(frames(3))

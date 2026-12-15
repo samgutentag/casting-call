@@ -4,7 +4,7 @@
 #
 # The rig records the screen plus FOUR audio tracks into one .mkv:
 #   Track 1 (stream 0:a:0) = master mix (everything below, summed by OBS)
-#   Track 2 (stream 0:a:1) = your mic (Elgato Wave)
+#   Track 2 (stream 0:a:1) = your mic (P4next channel 1)
 #   Track 3 (stream 0:a:2) = system audio: everything that is not your mic or the
 #                            markers (Chrome/Meet, Slack, Zoom, Roam, Safari...)
 #   Track 4 (stream 0:a:3) = marker presses: the P4next sound pads (one clip that
@@ -606,7 +606,7 @@ for input_file in "${recordings[@]}"; do
         echo "  → Reading Meet caption frames in the background"
     fi
 
-    # ONE demux pass. filter_complex fans each track into: a 16k mono WAV (whisper,
+    # Each track fans out into: a 16k mono WAV (whisper,
     # transient) and a source-rate MP3 (deliverable). you/caller get loudnorm; the
     # markers track is left raw. The combined mono MP3 is the master track when the
     # rig recorded one, else an amix of the separate tracks; either way it is
@@ -615,29 +615,55 @@ for input_file in "${recordings[@]}"; do
     step_start "Extract tracks"
     step_began=$(now)
     LN="loudnorm=I=-16:TP=-1.5:LRA=11"
-    # With a master track the per-track mix branch (x) is not needed.
-    if [ -n "$master_s" ]; then split="asplit=2"; x=""; else split="asplit=3"; x="x"; fi
-    fc="[0:a:${you_s}]${LN},${split}[you_w][you_m]${x:+[you_x]};"
-    fc+="[0:a:${cal_s}]${LN},${split}[cal_w][cal_m]${x:+[cal_x]};"
-    outs=(-map "[you_w]" -ar 16000 -ac 1 -c:a pcm_s16le "$tmp_you"
-          -map "[cal_w]" -ar 16000 -ac 1 -c:a pcm_s16le "$tmp_caller"
-          -map "[you_m]" -c:a libmp3lame -q:a 2 "$parts_dir/you.mp3"
-          -map "[cal_m]" -c:a libmp3lame -q:a 2 "$parts_dir/caller.mp3")
-    mix_in="[you_x][cal_x]"; n_mix=2
-    if [ -n "$mk_s" ]; then
-        fc+="[0:a:${mk_s}]${split}[t3_w][t3_m]${x:+[t3_x]};"
-        outs+=(-map "[t3_w]" -ar 16000 -ac 1 -c:a pcm_s16le "$tmp_mk"
-               -map "[t3_m]" -c:a libmp3lame -q:a 4 "$parts_dir/markers.mp3")
-        mix_in+="[t3_x]"; n_mix=3
-    fi
     if [ -n "$master_s" ]; then
-        fc+="[0:a:${master_s}]${LN}[mix]"
+        # loudnorm is ~95% of this step and single-threaded, so each loudnorm'd
+        # track gets its own ffmpeg and the three run at once (6:25 -> ~1:30 on
+        # an hour-long call). Each process re-reads the file; the read is cheap.
+        rest_fc="[0:a:${master_s}]${LN}[mix]"
+        rest_outs=()
+        if [ -n "$mk_s" ]; then
+            rest_fc="[0:a:${mk_s}]asplit=2[t3_w][t3_m];${rest_fc}"
+            rest_outs=(-map "[t3_w]" -ar 16000 -ac 1 -c:a pcm_s16le "$tmp_mk"
+                       -map "[t3_m]" -c:a libmp3lame -q:a 4 "$parts_dir/markers.mp3")
+        fi
+        rest_outs+=(-map "[mix]" -ac 1 -c:a libmp3lame -q:a 2 "$combined_mp3")
+        (
+            ffmpeg -i "$input_file" -filter_complex "[0:a:${you_s}]${LN},asplit=2[w][m]" \
+                -map "[w]" -ar 16000 -ac 1 -c:a pcm_s16le "$tmp_you" \
+                -map "[m]" -c:a libmp3lame -q:a 2 "$parts_dir/you.mp3" -y -loglevel error &
+            p_you=$!
+            ffmpeg -i "$input_file" -filter_complex "[0:a:${cal_s}]${LN},asplit=2[w][m]" \
+                -map "[w]" -ar 16000 -ac 1 -c:a pcm_s16le "$tmp_caller" \
+                -map "[m]" -c:a libmp3lame -q:a 2 "$parts_dir/caller.mp3" -y -loglevel error &
+            p_cal=$!
+            ffmpeg -i "$input_file" -filter_complex "$rest_fc" "${rest_outs[@]}" -y -loglevel error &
+            p_rest=$!
+            rc=0
+            for p in $p_you $p_cal $p_rest; do wait "$p" || rc=1; done
+            exit $rc
+        ) &
+        wait_spin "Extracting tracks ($n_tracks in file, 3 at once)..." "$!"
     else
+        # Older three-track recordings have no master, so the mix is an amix of
+        # the loudnorm'd tracks and has to share their graph: one pass.
+        fc="[0:a:${you_s}]${LN},asplit=3[you_w][you_m][you_x];"
+        fc+="[0:a:${cal_s}]${LN},asplit=3[cal_w][cal_m][cal_x];"
+        outs=(-map "[you_w]" -ar 16000 -ac 1 -c:a pcm_s16le "$tmp_you"
+              -map "[cal_w]" -ar 16000 -ac 1 -c:a pcm_s16le "$tmp_caller"
+              -map "[you_m]" -c:a libmp3lame -q:a 2 "$parts_dir/you.mp3"
+              -map "[cal_m]" -c:a libmp3lame -q:a 2 "$parts_dir/caller.mp3")
+        mix_in="[you_x][cal_x]"; n_mix=2
+        if [ -n "$mk_s" ]; then
+            fc+="[0:a:${mk_s}]asplit=3[t3_w][t3_m][t3_x];"
+            outs+=(-map "[t3_w]" -ar 16000 -ac 1 -c:a pcm_s16le "$tmp_mk"
+                   -map "[t3_m]" -c:a libmp3lame -q:a 4 "$parts_dir/markers.mp3")
+            mix_in+="[t3_x]"; n_mix=3
+        fi
         fc+="${mix_in}amix=inputs=${n_mix}:normalize=1,${LN}[mix]"
+        outs+=(-map "[mix]" -ac 1 -c:a libmp3lame -q:a 2 "$combined_mp3")
+        run_spin "Extracting tracks ($n_tracks in file)..." \
+            ffmpeg -i "$input_file" -filter_complex "$fc" "${outs[@]}" -y -loglevel error
     fi
-    outs+=(-map "[mix]" -ac 1 -c:a libmp3lame -q:a 2 "$combined_mp3")
-    run_spin "Extracting tracks ($n_tracks in file)..." \
-        ffmpeg -i "$input_file" -filter_complex "$fc" "${outs[@]}" -y -loglevel error
     if [ $? -ne 0 ] || [ ! -s "$tmp_you" ] || [ ! -s "$tmp_caller" ]; then
         echo "  ✗ Extraction failed for $filename; skipping."
         [ -n "$ocr_pid" ] && kill "$ocr_pid" 2>/dev/null

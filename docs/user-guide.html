@@ -57,9 +57,44 @@
     table,.note,.warn,.ok,figure { break-inside:avoid; }
     a { color:inherit; text-decoration:none; }
   }
+
+  /* Light/dark toggle: the button and script are copied verbatim from
+     gutils/templates/print-ready-html-doc.html. */
+  :root { --bg:#fff; --text:#1a1a1a; --faint:#888; --btn-bg:#f0f0ee; --btn-border:#ccc; --warn-bg:#fdf7ec; --ok-bg:#f1f8f3; }
+  html[data-theme="dark"] {
+    --bg:#17191d; --ink:#cfd2d6; --text:#cfd2d6; --mute:#9aa0a6; --faint:#888e94; --rule:#34383e;
+    --accent:#56B4E9; --code:#262a30; --callout:#1e2a24; --warn-bg:#241f14; --ok-bg:#1a241e;
+    --btn-bg:#23262b; --btn-border:#3a3f45;
+  }
+  html, body { background:var(--bg); }
+  h1, h2, h3 { color:var(--ink); }
+  .warn { background:var(--warn-bg) !important; }
+  .ok { background:var(--ok-bg) !important; }
+  html[data-theme="dark"] .tag { color:#17191d; }
+  /* diagrams keep a white panel in dark mode so their fixed colors stay legible */
+  #theme-toggle {
+    position: fixed;
+    top: 1rem;
+    right: 1rem;
+    font-family: system-ui, sans-serif;
+    font-size: 0.85rem;
+    color: var(--text);
+    background: var(--btn-bg);
+    border: 1px solid var(--btn-border);
+    border-radius: 6px;
+    padding: 0.4rem 0.7rem;
+    cursor: pointer;
+    z-index: 10;
+  }
+  #theme-toggle:hover { border-color: var(--faint); }
+  @media print {
+    html[data-theme="dark"] { --bg:#fff; --ink:#1a1a1a; --mute:#555; --faint:#888; --rule:#ddd; --accent:#2f6f4f; --code:#f4f5f7; --callout:#eef5f0; --warn-bg:#fdf7ec; --ok-bg:#f1f8f3; }
+    #theme-toggle { display:none; }
+  }
 </style>
 </head>
 <body>
+<button id="theme-toggle" type="button" aria-label="Toggle dark mode">Light mode</button>
 
 <h1>casting-call: User Guide</h1>
 <p class="subtitle">Turn a recorded call into a review page: what you were asked to do, what is owed to you, who said what, and the moments you flagged. Written to be read cold, with no prior knowledge of the tool assumed.</p>
@@ -189,7 +224,7 @@ bash bin/extract_audio_stereo.sh ~/Desktop/call_logs/2026-w50/2026-12-07/design-
     <text x="30" y="179" class="svg-label" font-size="10.5" font-weight="700" fill="#1a1a1a">Screen video</text>
     <text x="30" y="193" class="svg-label" font-size="9" fill="#555">Meet captions, frames</text>
     <rect x="20" y="214" width="160" height="38" rx="6" fill="#f4f5f7" stroke="#888" stroke-dasharray="4 3"/>
-    <text x="30" y="231" class="svg-label" font-size="10.5" font-weight="700" fill="#1a1a1a">name.card/ (backup)</text>
+    <text x="30" y="231" class="svg-label" font-size="10.5" font-weight="700" fill="#1a1a1a">yymmdd_hhmmss/ card take</text>
     <text x="30" y="245" class="svg-label" font-size="9" fill="#555">fills OBS dropouts</text>
     <line x1="180" y1="49"  x2="248" y2="120" stroke="#888" stroke-width="1.4" marker-end="url(#ar)"/>
     <line x1="180" y1="93"  x2="248" y2="128" stroke="#888" stroke-width="1.4" marker-end="url(#ar)"/>
@@ -330,5 +365,29 @@ bash bin/extract_audio_stereo.sh ~/Desktop/call_logs/2026-w50/2026-12-07/design-
 
 <hr class="soft">
 <p class="updated">Updated 2026-12-14. Companion to the <a href="setup-guide.html">setup guide</a> (building and wiring the rig) and the <a href="pipeline.html">pipeline page</a> (how the pieces connect and where the time goes). If the tool behaves differently from this guide, the code is the source of truth.</p>
+<script>
+  /* ===== THEME SCRIPT — DO NOT EDIT (keep identical across all docs) ===== */
+  (function () {
+    var root = document.documentElement;
+    var btn = document.getElementById('theme-toggle');
+    var stored = null;
+    try { stored = localStorage.getItem('doc-theme'); } catch (e) {}
+    var systemDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+    var theme = stored || (systemDark ? 'dark' : 'light');
+
+    function apply(t) {
+      root.setAttribute('data-theme', t);
+      btn.textContent = t === 'dark' ? 'Light mode' : 'Dark mode';
+    }
+    apply(theme);
+
+    btn.addEventListener('click', function () {
+      theme = root.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+      apply(theme);
+      try { localStorage.setItem('doc-theme', theme); } catch (e) {}
+    });
+  })();
+  /* ===== END THEME SCRIPT ===== */
+</script>
 </body>
 </html>

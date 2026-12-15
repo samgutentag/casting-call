@@ -1,0 +1,504 @@
+<!DOCTYPE html>
+<!--
+  Canonical print-ready HTML document template for Sam.
+  Source of truth for ALL standalone HTML docs authored under ~/Developer
+  (reports, specs, notes, briefs, study guides, checklists, reference).
+
+  Referenced by ~/.claude/CLAUDE.md > Document Format.
+
+  RULES FOR CLAUDE:
+  - Use the <style> block, the #theme-toggle button, and the theme <script>
+    VERBATIM. Do not restyle, rename variables, reorder, or regenerate them
+    from memory. They must look and behave identically in every document.
+  - Only replace the <title>, the visible content between the markers, and
+    (if needed) ADD new content-specific classes at the END of the <style>
+    block. Never edit the theme variables or the toggle chrome.
+  - The base rules already encode Sam's conventions: serif body, system-sans
+    headings, minimal color, page-break-friendly, no external assets.
+  - No em dashes in the content. Preserve any verbatim quoted text exactly.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>casting-call: pipeline and where the time goes</title>
+<style>
+  /* ===== THEME CHROME — DO NOT EDIT (keep identical across all docs) ===== */
+  :root {
+    --bg: #fff;
+    --text: #1a1a1a;
+    --heading: #111;
+    --muted: #555;
+    --muted2: #444;
+    --faint: #666;
+    --rule: #ddd;
+    --dot: #e2e2e2;
+    --code-bg: #f2f2f2;
+    --setup-bg: #f6f6f4;
+    --setup-border: #e0e0dc;
+    --watch-bg: #fbf7ec;
+    --watch-border: #b58900;
+    --btn-bg: #f0f0ee;
+    --btn-border: #ccc;
+    --accent: #c9a227;
+  }
+  html[data-theme="dark"] {
+    --bg: #17191d;
+    --text: #cfd2d6;
+    --heading: #f1f2f4;
+    --muted: #9aa0a6;
+    --muted2: #b3b8bd;
+    --faint: #888e94;
+    --rule: #34383e;
+    --dot: #2b2f34;
+    --code-bg: #262a30;
+    --setup-bg: #1e2126;
+    --setup-border: #34383e;
+    --watch-bg: #241f14;
+    --watch-border: #c9a227;
+    --btn-bg: #23262b;
+    --btn-border: #3a3f45;
+  }
+  #theme-toggle {
+    position: fixed;
+    top: 1rem;
+    right: 1rem;
+    font-family: system-ui, sans-serif;
+    font-size: 0.85rem;
+    color: var(--text);
+    background: var(--btn-bg);
+    border: 1px solid var(--btn-border);
+    border-radius: 6px;
+    padding: 0.4rem 0.7rem;
+    cursor: pointer;
+    z-index: 10;
+  }
+  #theme-toggle:hover { border-color: var(--faint); }
+  /* ===== END THEME CHROME ===== */
+
+  /* ===== BASE DOCUMENT STYLE (Sam's standing conventions) ===== */
+  body {
+    font-family: Georgia, 'Times New Roman', serif;
+    font-size: 16px;
+    line-height: 1.55;
+    color: var(--text);
+    max-width: 46rem;
+    margin: 2.5rem auto;
+    padding: 0 1.5rem;
+    background: var(--bg);
+    transition: background 0.15s ease, color 0.15s ease;
+  }
+  h1, h2, h3 {
+    font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;
+    line-height: 1.25;
+    color: var(--heading);
+  }
+  h1 { font-size: 1.7rem; margin: 0 0 0.25rem; }
+  h2 {
+    font-size: 1.2rem;
+    margin: 2.2rem 0 0.6rem;
+    padding-bottom: 0.3rem;
+    border-bottom: 1px solid var(--rule);
+    page-break-after: avoid;
+  }
+  h3 { font-size: 1.02rem; margin: 1.5rem 0 0.4rem; }
+  p, li { color: var(--text); }
+  a { color: inherit; text-decoration: underline; text-decoration-color: var(--accent); }
+  code {
+    font-family: 'SF Mono', ui-monospace, Menlo, monospace;
+    font-size: 0.85em;
+    background: var(--code-bg);
+    padding: 0.1em 0.35em;
+    border-radius: 3px;
+  }
+  pre {
+    background: var(--code-bg);
+    padding: 0.9rem 1.1rem;
+    border-radius: 6px;
+    overflow-x: auto;
+    page-break-inside: avoid;
+  }
+  pre code { background: none; padding: 0; }
+  blockquote {
+    border-left: 3px solid var(--watch-border);
+    background: var(--watch-bg);
+    margin: 0.8rem 0;
+    padding: 0.7rem 0.9rem;
+    page-break-inside: avoid;
+  }
+  table { border-collapse: collapse; width: 100%; margin: 0.8rem 0; page-break-inside: avoid; }
+  th, td { border: 1px solid var(--rule); padding: 0.45rem 0.7rem; text-align: left; font-size: 0.95rem; }
+  th { font-family: system-ui, sans-serif; }
+  .meta { margin-top: 2.5rem; color: var(--faint); font-size: 0.85rem; font-family: system-ui, sans-serif; }
+  /* ===== END BASE ===== */
+
+  /* ===== PRINT: force clean light, hide the toggle ===== */
+  @media print {
+    /* html[data-theme="dark"] outranks :root, so the dark variables are reset here too; otherwise a
+       document printed while dark mode is on comes out dark. Fixed 2026-09-30. */
+    :root, html[data-theme="dark"] {
+      --bg:#fff; --text:#1a1a1a; --heading:#111; --muted:#555; --muted2:#444; --faint:#666;
+      --rule:#ddd; --dot:#e2e2e2; --code-bg:#f2f2f2; --setup-bg:#f6f6f4; --setup-border:#e0e0dc;
+      --watch-bg:#fbf7ec; --watch-border:#b58900; --btn-bg:#f0f0ee; --btn-border:#ccc;
+    }
+    body { margin: 0; font-size: 12pt; }
+    blockquote, pre { background: none; }
+    #theme-toggle { display: none; }
+  }
+
+  /* ===== Document-specific styles may be ADDED below this line ===== */
+
+  .wf { width: 100%; height: auto; display: block; margin: 0.6rem 0 0.2rem; }
+  .wf text { font-family: system-ui, sans-serif; font-size: 12px; fill: var(--text); }
+  .wf .axis text { fill: var(--muted); font-size: 11px; }
+  .wf .grid { stroke: var(--rule); stroke-width: 1; }
+  .wf .base { stroke: var(--faint); stroke-width: 1; }
+  .wf .bar { stroke: var(--bg); stroke-width: 2; }
+  .wf .est { stroke-dasharray: 4 3; stroke: var(--text); stroke-width: 1.2; }
+  .wf .row:hover .bar { opacity: 0.8; }
+  .legend { font-family: system-ui, sans-serif; font-size: 0.85rem; color: var(--muted2); display: flex; flex-wrap: wrap; gap: 0.4rem 1.1rem; margin: 0.2rem 0 0.4rem; }
+  .legend span { display: inline-flex; align-items: center; gap: 0.35rem; }
+  .sw { width: 14px; height: 10px; border-radius: 2px; display: inline-block; }
+  .sw.est { background-image: repeating-linear-gradient(45deg, rgba(255,255,255,.55) 0 2px, transparent 2px 5px); outline: 1px dashed var(--text); }
+  .caption { font-family: system-ui, sans-serif; font-size: 0.85rem; color: var(--muted); margin: 0 0 1rem; }
+  details { margin: 0.3rem 0 1.2rem; font-family: system-ui, sans-serif; font-size: 0.9rem; }
+  figure { margin: 0; page-break-inside: avoid; }
+  /* pipeline diagram, same Okabe-Ito colors as the charts */
+  .diagram-wrap { overflow-x: auto; margin: 1rem 0 0.4rem; }
+  svg.flow { display: block; margin: 0 auto; max-width: 100%; height: auto; font-family: system-ui, sans-serif; }
+  svg.flow .box { fill: var(--setup-bg); stroke: var(--faint); stroke-width: 1.5; }
+  svg.flow .box.k-audio { stroke: #009E73; stroke-width: 2.2; }
+  svg.flow .box.k-card { stroke: #0072B2; stroke-width: 2.2; }
+  svg.flow .box.k-dg { stroke: #D55E00; stroke-width: 2.2; }
+  svg.flow .box.k-ocr { stroke: #CC79A7; stroke-width: 2.2; }
+  svg.flow .box.keep { stroke-width: 4; }
+  svg.flow .box.fallback { fill: var(--bg); stroke-dasharray: 6 4; }
+  svg.flow .title { fill: var(--heading); font-size: 13px; font-weight: 700; }
+  svg.flow .sub { fill: var(--muted); font-size: 11px; font-family: 'SF Mono', ui-monospace, Menlo, monospace; }
+  svg.flow .edge { stroke: var(--muted); stroke-width: 1.6; fill: none; }
+  svg.flow .edge.opt { stroke-dasharray: 5 4; }
+  svg.flow .elabel { fill: var(--muted); font-size: 10.5px; }
+  svg.flow .arrow { fill: var(--muted); }
+  .sw.keep { outline: 3px solid var(--text); outline-offset: -3px; background: transparent; }
+  .sw.dash { outline: 1.5px dashed var(--text); background: transparent; }
+</style>
+</head>
+<body>
+
+<button id="theme-toggle" type="button" aria-label="Toggle dark mode">Light mode</button>
+
+<!-- ===== CONTENT START ===== -->
+<h1>casting-call pipeline: how the pieces connect, and where the time goes</h1>
+<p class="caption">From a finished call to its notes page: which command runs when, which recording feeds each piece of the transcript, what takes over when a source is missing, and how long each step takes. Colors mark the kind of work (key below); every box and bar also carries a text label, so color is never the only cue.</p>
+
+<h2>The loop</h2>
+<ol>
+  <li><strong>Record</strong> with OBS and the Zoom PodTrak P4next running. Press pad A once right after starting both, so the card can be lined up with the video.</li>
+  <li><strong>Pull the card take</strong> (<code>ripcard</code>): with the P4next in USB File Transfer, copy new takes to <code>~/Desktop/P4next-takes/</code> and eject.</li>
+  <li><strong>File the call</strong>: make <code>call_logs/&lt;week&gt;/&lt;day&gt;/&lt;meeting&gt;/</code> and move the <code>.mkv</code> and the take folder in. Nothing processes a call you did not file.</li>
+  <li><strong>Transcribe</strong> (<code>ripa &lt;call folder&gt;</code>): extract tracks, line up the card, transcribe, caption names, markers.</li>
+  <li><strong>Notes page</strong> (<code>/process-transcript &lt;call folder&gt;</code> in Claude Code), then <code>browse.py</code> rebuilds the index, week and day pages.</li>
+  <li><strong>Watch copy</strong> (<code>ripv</code>, or <code>ripo</code> run overnight, which also moves the <code>.mkv</code> to the Trash). Off the critical path.</li>
+</ol>
+
+<h2>How the pieces connect</h2>
+<div class="legend" id="lg-flow"></div>
+<div class="diagram-wrap">
+<svg class="flow" viewBox="0 0 980 1080" role="img"
+     aria-label="Flow diagram. OBS and the P4next record the call. ripcard copies the card take; you file the recording and take into a call folder. ripa extracts three tracks at once while caption frames are read in the background, lines up the card take, transcribes with Deepgram nova-3 (whisper as the fallback), fills long far-side gaps from captions, names speakers from Meet captions, and saves a frame per marker press. process-transcript writes the notes page and browse.py the index pages. ripv or ripo makes the watch copy.">
+  <defs>
+    <marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" class="arrow"/>
+    </marker>
+  </defs>
+
+  <!-- ===== main path (left) ===== -->
+  <rect class="box" x="40" y="24" width="360" height="60" rx="8"/>
+  <text class="title" x="56" y="48">Record: OBS + P4next</text>
+  <text class="sub" x="56" y="66">.mkv: T1 master, T2 you, T3 far, T4 marks</text>
+
+  <rect class="box k-card" x="40" y="120" width="360" height="56" rx="8"/>
+  <text class="title" x="56" y="144">ripcard (USB File Transfer)</text>
+  <text class="sub" x="56" y="162">new takes to ~/Desktop/P4next-takes</text>
+
+  <rect class="box" x="40" y="216" width="360" height="56" rx="8"/>
+  <text class="title" x="56" y="240">File it by hand: the call folder</text>
+  <text class="sub" x="56" y="258">week/day/meeting/: .mkv + take folder</text>
+
+  <rect class="box k-audio" x="40" y="312" width="360" height="56" rx="8"/>
+  <text class="title" x="56" y="336">ripa [1 of 6] Extract tracks</text>
+  <text class="sub" x="56" y="354">3 ffmpeg at once: you, far, master+marks</text>
+
+  <rect class="box k-card" x="40" y="408" width="360" height="56" rx="8"/>
+  <text class="title" x="56" y="432">[2 of 6] Card take</text>
+  <text class="sub" x="56" y="450">line up by pad presses, fill dropouts</text>
+
+  <rect class="box k-dg" x="40" y="504" width="360" height="56" rx="8"/>
+  <text class="title" x="56" y="528">[3 of 6] Transcribe: Deepgram nova-3</text>
+  <text class="sub" x="56" y="546">both tracks at once; far side diarized</text>
+
+  <rect class="box k-ocr" x="40" y="600" width="360" height="56" rx="8"/>
+  <text class="title" x="56" y="624">[4 of 6] Caption backup</text>
+  <text class="sub" x="56" y="642">far-side gap of 1 min+: caption words</text>
+
+  <rect class="box k-ocr" x="40" y="696" width="360" height="56" rx="8"/>
+  <text class="title" x="56" y="720">[5 of 6] Caption names</text>
+  <text class="sub" x="56" y="738">each Deepgram speaker to a Meet name</text>
+
+  <rect class="box k-audio keep" x="40" y="792" width="360" height="56" rx="8"/>
+  <text class="title" x="56" y="816">[6 of 6] Markers + frames</text>
+  <text class="sub" x="56" y="834">[MARKER] lines, markers/*.png</text>
+
+  <rect class="box k-dg keep" x="40" y="888" width="360" height="64" rx="8"/>
+  <text class="title" x="56" y="912">/process-transcript</text>
+  <text class="sub" x="56" y="930">day/meeting.html + -summary.json</text>
+  <text class="sub" x="56" y="946">asks of you first, Show more below</text>
+
+  <rect class="box keep" x="40" y="992" width="360" height="56" rx="8"/>
+  <text class="title" x="56" y="1016">browse.py</text>
+  <text class="sub" x="56" y="1034">index.html, week pages, day pages</text>
+
+  <!-- main path edges -->
+  <path class="edge" d="M220,84  L220,120" marker-end="url(#ah)"/>
+  <path class="edge" d="M220,176 L220,216" marker-end="url(#ah)"/>
+  <path class="edge" d="M220,272 L220,312" marker-end="url(#ah)"/>
+  <path class="edge" d="M220,368 L220,408" marker-end="url(#ah)"/>
+  <path class="edge" d="M220,464 L220,504" marker-end="url(#ah)"/>
+  <path class="edge" d="M220,560 L220,600" marker-end="url(#ah)"/>
+  <path class="edge" d="M220,656 L220,696" marker-end="url(#ah)"/>
+  <path class="edge" d="M220,752 L220,792" marker-end="url(#ah)"/>
+  <path class="edge" d="M220,848 L220,888" marker-end="url(#ah)"/>
+  <path class="edge" d="M220,952 L220,992" marker-end="url(#ah)"/>
+
+  <!-- ===== right side ===== -->
+  <!-- the card take, the backup recorder -->
+  <rect class="box k-card fallback" x="480" y="120" width="440" height="72" rx="8"/>
+  <text class="title" x="496" y="144">Card take (backup, in the call folder)</text>
+  <text class="sub" x="496" y="162">_MIC1, _USB, _SOUND_PAD + stereo mix,</text>
+  <text class="sub" x="496" y="178">PLAY-key marks as WAV cue points</text>
+  <path class="edge" d="M400,148 L480,148" marker-end="url(#ah)"/>
+  <path class="edge opt" d="M500,192 L500,236 L420,236 L420,436 L402,436" marker-end="url(#ah)"/>
+  <text class="elabel" x="572" y="222">MIC1 / USB fill dropouts</text>
+  <path class="edge opt" d="M560,192 L560,276 L440,276 L440,820 L402,820" marker-end="url(#ah)"/>
+  <text class="elabel" x="568" y="262">SOUND_PAD if Track 4 is silent</text>
+  <path class="edge opt" d="M920,156 L960,156 L960,840 L922,840" marker-end="url(#ah)"/>
+  <text class="elabel" x="852" y="212">stereo mix</text>
+
+  <!-- caption frames, read in the background -->
+  <rect class="box k-ocr" x="480" y="312" width="440" height="88" rx="8"/>
+  <text class="title" x="496" y="336">Caption frames (background)</text>
+  <text class="sub" x="496" y="354">starts with step 1; probes 40 frames for</text>
+  <text class="sub" x="496" y="370">Meet first, under 3 found: read skipped;</text>
+  <text class="sub" x="496" y="386">else a frame every 2 s, cached in parts/</text>
+  <path class="edge" d="M400,340 L480,340" marker-end="url(#ah)"/>
+  <path class="edge" d="M920,380 L944,380 L944,724 L402,724" marker-end="url(#ah)"/>
+  <text class="elabel" x="820" y="716">frames to names</text>
+
+  <!-- whisper fallback -->
+  <rect class="box k-dg fallback" x="480" y="504" width="440" height="72" rx="8"/>
+  <text class="title" x="496" y="528">Deepgram failed or no key: whisper</text>
+  <text class="sub" x="496" y="546">per track, on this Mac, with a warning;</text>
+  <text class="sub" x="496" y="562">every Deepgram request: mip_opt_out=true</text>
+  <path class="edge opt" d="M400,532 L480,532" marker-end="url(#ah)"/>
+
+  <!-- ripcap, by hand -->
+  <rect class="box k-ocr fallback" x="480" y="600" width="440" height="72" rx="8"/>
+  <text class="title" x="496" y="624">ripcap (by hand)</text>
+  <text class="sub" x="496" y="642">rebuild a whole far side from captions</text>
+  <text class="sub" x="496" y="658">with a fixed --region</text>
+
+  <!-- watch copy -->
+  <rect class="box k-audio keep" x="480" y="792" width="440" height="88" rx="8"/>
+  <text class="title" x="496" y="816">ripv, or ripo overnight: meeting.mp4</text>
+  <text class="sub" x="496" y="834">soundtrack: card stereo mix once lined up,</text>
+  <text class="sub" x="496" y="850">else OBS Track 1; ripo runs ripa, ripv,</text>
+  <text class="sub" x="496" y="866">then moves the .mkv to the Trash</text>
+
+  <!-- audio-only call -->
+  <rect class="box k-card fallback" x="480" y="920" width="440" height="72" rx="8"/>
+  <text class="title" x="496" y="944">No OBS recording: audio-only call</text>
+  <text class="sub" x="496" y="962">the card take alone goes through ripa;</text>
+  <text class="sub" x="496" y="978">screenshots stand in for marker frames</text>
+</svg>
+</div>
+<p class="caption">Solid arrows are the main path. Dashed boxes and arrows are backups and fallbacks. A thick outline is a file you keep.</p>
+
+<h2>Where each piece comes from</h2>
+<p>Each piece of the transcript has a first choice and a fallback. A missing source drops to the next one; nothing has to be set by hand.</p>
+<table>
+  <tr><th>Piece</th><th>First choice</th><th>If that is missing or drops out</th><th>Last resort</th></tr>
+  <tr><td>Your words</td><td>OBS Track 2</td><td>P4next <code>MIC1</code> fills the gap</td><td>none: the line is missing</td></tr>
+  <tr><td>The far side</td><td>OBS Track 3</td><td>P4next <code>USB</code> fills the gap</td><td>Meet captions on screen, for gaps of a minute or more</td></tr>
+  <tr><td>Who is talking</td><td>Deepgram diarization, named from Meet caption labels</td><td></td><td><code>[Caller]</code></td></tr>
+  <tr><td>Markers</td><td>OBS Track 4</td><td>P4next <code>SOUND_PAD</code> rebuilds a silent track</td><td>none: the call is summarized without presses</td></tr>
+  <tr><td>Watch copy soundtrack</td><td>P4next stereo mix, once lined up</td><td>OBS master mix (Track 1)</td><td></td></tr>
+</table>
+<p>A card take is only used if it sits in the call folder (or the day folder, for the older layout). <code>ripa</code> never reads the mounted card or the <code>ripcard</code> inbox.</p>
+
+<h2>The paths in words</h2>
+
+<p><strong>Recording.</strong> The P4next sends every channel to the Mac over one USB-C cable, and OBS records four tracks: a master mix (Track 1), your mic (Track 2, P4next channel 1), system audio, which is the far side on Meet, Slack, Zoom or Roam (Track 3), and the sound pads (Track 4, USB channels 9 and 10). The P4next also writes every channel to its microSD card as a backup. Recordings from before 2026-10-08 have three tracks and no master; <code>ripa</code> and <code>ripv</code> handle both.</p>
+
+<p><strong>Getting the card off and filing.</strong> In USB File Transfer mode the P4next is not the Mac's audio device, so <code>ripcard</code> copies only takes it has not pulled before (it keeps a <code>.pulled</code> list), skips the silent MIC2 to MIC4, and ejects. Since 2026-12-07 every call gets its own folder inside a day folder inside an ISO week folder. Move the <code>.mkv</code> and the take folder in, unrenamed; a <code>yymmdd_hhmmss/</code> take is paired with the recording that starts within 10 minutes of it. Outputs are named after the call folder (<code>bin/layout.sh</code>). That manual filing step is the filter: nothing runs on a schedule.</p>
+
+<p><strong>ripa.</strong> Caption frame reading starts in the background with step 1. It first checks 40 frames spread over the call for Meet's end-call button; if fewer than 3 have it (a Roam or Zoom call), the full read is skipped and the far side keeps <code>[Caller]</code>. Extract runs three ffmpeg processes at once: your track, the far-side track, and the master mix plus the marker track. The card take is lined up with the video from the pad presses, which land on both, and fills any stretch where an OBS track went silent. Deepgram nova-3 transcribes both tracks at once, the far side diarized into speakers; a track whose request fails falls back to whisper on this Mac, and <code>TRANSCRIBER=whisper</code> keeps a whole run local. A far-side gap of a minute or more that the card did not fill gets its words from the Meet captions. Each Deepgram speaker is then matched to the Meet caption name its words belong to: no roster, a clear lead only, and a second voice under one person's name becomes <code>(second voice)</code>. Last, each pad press (found by silence detection) and each card PLAY-key mark becomes a <code>[MARKER] marker</code> line with a full-resolution frame. The run ends with a table of step times and the next command.</p>
+
+<p><strong>Notes page and browse pages.</strong> <code>/process-transcript</code> in Claude Code writes the notes page beside the call folder, <code>&lt;day&gt;/&lt;meeting&gt;.html</code>, with what you were asked to do and what is owed to you first, then the summary, decisions and marked moments, and everything else behind Show more. It also writes <code>&lt;meeting&gt;-summary.json</code>. <code>browse.py</code> then rebuilds the top <code>index.html</code>, the week pages and any missing day pages from what is already on disk.</p>
+
+<p><strong>Watch copy.</strong> <code>ripv</code> re-encodes the call to a small H.265 <code>.mp4</code>. Its soundtrack is the card's stereo mix once <code>ripa</code> has lined the take up, else OBS Track 1. <code>ripo</code> walks <code>~/Desktop/call_logs</code>, runs <code>ripa</code> and <code>ripv</code> on whatever needs them, and moves each <code>.mkv</code> to the Trash once its transcript, mp3 and a full-length mp4 exist.</p>
+
+<p><strong>When a recorder is missing.</strong> No P4next take: <code>ripa</code> runs on the OBS tracks alone, with the caption backup still on. No OBS recording: the card take alone becomes an audio-only call, with no caption names, and screenshots dropped in the folder placed on the call by capture time. <code>rips</code> (roster-matched names) and <code>ripcap</code> (a whole far side from captions) stay available by hand.</p>
+
+<h2>Where the time goes</h2>
+<p class="caption">Measured on a 61-minute call (41 GB OBS <code>.mkv</code>, P4next card take, held in Roam rather than Meet). Solid bars are measured. Hatched bars with a dashed outline are estimates.</p>
+
+<h3>The whole loop</h3>
+<div class="legend" id="lg-loop"></div>
+<figure><svg class="wf" id="wf-loop" role="img" aria-label="Waterfall of the call-to-notes loop"></svg></figure>
+<p class="caption">Machine time only; waiting on a person between steps is left out. The card pull over P4next USB File Transfer runs at about 5 MB/s and is the biggest single cost. <code>ripcard</code> skips every take listed in <code>~/Desktop/P4next-takes/.pulled</code>, so keep that record complete or it copies old takes again.</p>
+
+<h3>Inside ripa</h3>
+<div class="legend" id="lg-ripa"></div>
+<figure><svg class="wf" id="wf-ripa" role="img" aria-label="Waterfall of ripa steps"></svg></figure>
+<p class="caption">Extract runs three ffmpeg processes at once (your track, the far side, and the master mix with the marker track), because loudness leveling is almost all of that step and uses one CPU core per track. The caption read starts in the background at the same time and first checks 40 frames for Meet's end-call button. With fewer than 3 hits, as on this Roam call, it stops there; Roam's red leave button can pass for Meet's in a frame or two. On a Meet call it reads a frame every 2 seconds for the whole call, and that background read is usually the longest step.</p>
+
+<h2>Where it could get faster</h2>
+<table>
+  <tr><th>Change</th><th>Saves</th><th>Cost</th></tr>
+  <tr><td>Pull the microSD with a USB-C card reader instead of P4next File Transfer (<code>ripcard</code> reads it the same way; set <code>CARD_VOLUME</code> if it mounts under another name)</td><td>about 11 min (est.)</td><td>a card reader, no code</td></tr>
+  <tr><td>Profile the card step (2:23, not broken down yet)</td><td>unknown</td><td>investigation</td></tr>
+</table>
+
+<details><summary>Data table</summary>
+<table id="tbl"></table>
+</details>
+
+<p class="meta" id="totals"></p>
+
+<script>
+(function () {
+  var C = { audio: '#009E73', card: '#0072B2', dg: '#D55E00', ocr: '#CC79A7' };
+  var KIND = { audio: 'Audio (ffmpeg)', card: 'P4next card', dg: 'Deepgram / Claude', ocr: 'Caption OCR' };
+  var NS = 'http://www.w3.org/2000/svg';
+  function fmt(s) { s = Math.round(s); return Math.floor(s / 60) + ':' + ('0' + (s % 60)).slice(-2); }
+  function el(n, a, txt) { var e = document.createElementNS(NS, n); for (var k in a) e.setAttribute(k, a[k]); if (txt != null) e.textContent = txt; return e; }
+  function end(rows) { return rows.reduce(function (m, r) { return Math.max(m, r[1] + r[2]); }, 0); }
+  function anyEst(rows) { return rows.some(function (r) { return r[4]; }); }
+
+  // Every chart row: [label, start s, duration s, kind, estimated?]
+
+  // ---- CHART DATA: ripa (measured, 61-minute call) ----
+  var ripa = [
+    ['Meet check, read skipped', 0, 5, 'ocr', false],
+    ['Extract tracks, 3 at once', 0, 121, 'audio', false],
+    ['Card take: line up, check', 121, 143, 'card', false],
+    ['Transcribe (both tracks)', 264, 33, 'dg', false],
+    ['Markers + frames', 298, 10, 'audio', false]
+  ];
+  var RIPA = end(ripa), PULL = 720, NOTES = 420;
+
+  // ---- CHART DATA: the whole loop ----
+  var loop = [
+    ['ripcard pull', 0, PULL, 'card', false],
+    ['ripa', PULL, RIPA, 'audio', false],
+    ['Notes page', PULL + RIPA, NOTES, 'dg', true]
+  ];
+
+  // gaps: indexes of rows that get extra space after them (group breaks)
+  function draw(id, rows, maxS, tickS, gaps) {
+    gaps = gaps || [];
+    var svg = document.getElementById(id);
+    var L = 200, W = 680, R = 60, rowH = 28, top = 8;
+    var plotW = W - L - R;
+    var H = top + rows.length * rowH + gaps.length * 12 + 30;
+    svg.setAttribute('viewBox', '0 0 ' + W + ' ' + H);
+    var x = function (s) { return L + s / maxS * plotW; };
+    var defs = el('defs', {});
+    var pat = el('pattern', { id: id + '-hatch', width: 6, height: 6, patternUnits: 'userSpaceOnUse', patternTransform: 'rotate(45)' });
+    pat.appendChild(el('rect', { width: 2.2, height: 6, fill: 'rgba(255,255,255,0.55)' }));
+    defs.appendChild(pat); svg.appendChild(defs);
+    var axisY = H - 22;
+    var ax = el('g', { 'class': 'axis' });
+    for (var t = 0; t <= maxS; t += tickS) {
+      ax.appendChild(el('line', { x1: x(t), x2: x(t), y1: top, y2: axisY, 'class': 'grid' }));
+      ax.appendChild(el('text', { x: x(t), y: axisY + 15, 'text-anchor': 'middle' }, (t / 60) + 'm'));
+    }
+    ax.appendChild(el('line', { x1: L, x2: L, y1: top, y2: axisY, 'class': 'base' }));
+    svg.appendChild(ax);
+    rows.forEach(function (r, i) {
+      var shift = gaps.filter(function (gi) { return i > gi; }).length * 12;
+      var y = top + i * rowH + shift;
+      var g = el('g', { 'class': 'row' });
+      g.appendChild(el('title', {}, r[0] + ': ' + fmt(r[1]) + ' to ' + fmt(r[1] + r[2]) + ' (' + fmt(r[2]) + (r[4] ? ', estimate' : ', measured') + ')'));
+      g.appendChild(el('rect', { x: 0, y: y, width: W, height: rowH, fill: 'transparent' }));
+      g.appendChild(el('text', { x: L - 8, y: y + rowH / 2 + 4, 'text-anchor': 'end' }, r[0]));
+      var w = Math.max(x(r[1] + r[2]) - x(r[1]), 3);
+      g.appendChild(el('rect', { x: x(r[1]), y: y + 6, width: w, height: rowH - 12, rx: 3, fill: C[r[3]], 'class': 'bar' }));
+      if (r[4]) {
+        g.appendChild(el('rect', { x: x(r[1]), y: y + 6, width: w, height: rowH - 12, rx: 3, fill: 'url(#' + id + '-hatch)' }));
+        g.appendChild(el('rect', { x: x(r[1]), y: y + 6, width: w, height: rowH - 12, rx: 3, fill: 'none', 'class': 'est' }));
+      }
+      g.appendChild(el('text', { x: x(r[1] + r[2]) + 6, y: y + rowH / 2 + 4 }, (r[4] ? '~' : '') + fmt(r[2])));
+      svg.appendChild(g);
+    });
+  }
+
+  function legend(id, withEst) {
+    var d = document.getElementById(id);
+    ['audio', 'card', 'dg', 'ocr'].forEach(function (k) {
+      d.insertAdjacentHTML('beforeend', '<span><i class="sw" style="background:' + C[k] + '"></i>' + KIND[k] + '</span>');
+    });
+    if (withEst) d.insertAdjacentHTML('beforeend', '<span><i class="sw est" style="background:#888"></i>estimate</span>');
+  }
+
+  legend('lg-flow', false);
+  document.getElementById('lg-flow').insertAdjacentHTML('beforeend',
+    '<span><i class="sw dash"></i>backup or fallback</span><span><i class="sw keep"></i>a file you keep</span>');
+  legend('lg-loop', true); legend('lg-ripa', false);
+  draw('wf-loop', loop, 1500, 300);
+  draw('wf-ripa', ripa, 360, 60);
+
+  var tbl = document.getElementById('tbl');
+  var html = '<tr><th>Chart</th><th>Step</th><th>Start</th><th>Length</th><th>Source</th></tr>';
+  [['Loop', loop], ['ripa', ripa]].forEach(function (c) {
+    c[1].forEach(function (r) { html += '<tr><td>' + c[0] + '</td><td>' + r[0] + '</td><td>' + fmt(r[1]) + '</td><td>' + fmt(r[2]) + '</td><td>' + (r[4] ? 'estimate' : 'measured') + '</td></tr>'; });
+  });
+  tbl.innerHTML = html;
+
+  document.getElementById('totals').textContent =
+    'Totals: about ' + fmt(end(loop)) + ' from call end to notes page (pull ' + fmt(PULL) + ', ripa ' + fmt(RIPA) +
+    ', notes page about ' + fmt(NOTES) + ' est.). ripa ' + fmt(RIPA) + ' on a call without Meet captions.';
+})();
+</script>
+
+<p class="meta">casting-call · pipeline · updated 2026-12-14. Timings are from the ripa step summary on a 61-minute call.</p>
+
+<!-- ===== CONTENT END ===== -->
+
+<script>
+  /* ===== THEME SCRIPT — DO NOT EDIT (keep identical across all docs) ===== */
+  (function () {
+    var root = document.documentElement;
+    var btn = document.getElementById('theme-toggle');
+    var stored = null;
+    try { stored = localStorage.getItem('doc-theme'); } catch (e) {}
+    var systemDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+    var theme = stored || (systemDark ? 'dark' : 'light');
+
+    function apply(t) {
+      root.setAttribute('data-theme', t);
+      btn.textContent = t === 'dark' ? 'Light mode' : 'Dark mode';
+    }
+    apply(theme);
+
+    btn.addEventListener('click', function () {
+      theme = root.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+      apply(theme);
+      try { localStorage.setItem('doc-theme', theme); } catch (e) {}
+    });
+  })();
+  /* ===== END THEME SCRIPT ===== */
+</script>
+
+</body>
+</html>
